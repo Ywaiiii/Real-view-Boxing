@@ -1,7 +1,8 @@
 @echo off
 setlocal
 title REAL BOXING Launcher
-set "PROJECT_DIR=%USERPROFILE%\Documents\Qoder\2026-12-16\5de4fb21"
+set "PROJECT_DIR=%~dp0"
+if "%PROJECT_DIR:~-1%"=="\" set "PROJECT_DIR=%PROJECT_DIR:~0,-1%"
 set "PORT=5173"
 set "URL=http://localhost:%PORT%"
 

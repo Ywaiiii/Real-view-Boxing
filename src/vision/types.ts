@@ -53,6 +53,8 @@ export interface ActionMetrics {
 }
 
 export interface ActionEvent {
+  /** 每次出拳/动作事件的唯一 ID（由识别器实例标签 + 实例内递增序号组成，reset 后也不复用） */
+  id: string;
   type: ActionEventType;
   /** 与识别循环同一个时钟（performance.now 毫秒） */
   timestamp: number;

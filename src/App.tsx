@@ -6,6 +6,7 @@ import { FightPage } from './pages/FightPage';
 import { HomePage } from './pages/HomePage';
 import { ModeSelectPage } from './pages/ModeSelectPage';
 import { SettingsPage } from './pages/SettingsPage';
+import { SyncPage } from './pages/SyncPage';
 import { useAppStore } from './store/appStore';
 import styles from './App.module.css';
 
@@ -17,7 +18,7 @@ export function App() {
     document.documentElement.dataset.reduceMotion = reduceMotion ? 'true' : 'false';
   }, [reduceMotion]);
 
-  // 离开摄像头页、动作测试页与对战页时释放摄像头；页面之间保留视频流用于预览与画中画
+  // 离开摄像头页、动作测试页、同步实验室与对战页时释放摄像头；页面之间保留视频流用于预览与画中画
   useEffect(() => {
     if (screen === 'home' || screen === 'modes' || screen === 'settings') {
       cameraSession.stop();
@@ -44,6 +45,9 @@ export function App() {
       break;
     case 'vision':
       page = <ActionTestPage />;
+      break;
+    case 'sync':
+      page = <SyncPage />;
       break;
     case 'settings':
       page = <SettingsPage />;

@@ -1,10 +1,12 @@
 /**
- * 姿态识别循环性能监控：统计 rAF 循环帧率、真实推理帧率与推理耗时。
+ * 姿态识别循环性能监控：统计 rAF 循环帧率、视频新帧到达帧率、实际推理帧率与推理耗时。
  * 写入路径零分配（TypedArray 环形缓冲），读取快照复用同一对象。
  */
 export interface PerfSnapshot {
   /** requestAnimationFrame 回调频率（次/秒） */
   loopFps: number;
+  /** 视频新帧到达频率（requestVideoFrameCallback 回调频率，次/秒；主循环轮询回退时统计轮询到的新帧） */
+  cameraFps: number;
   /** 实际完成姿态检测的频率（次/秒） */
   detectionFps: number;
   /** 最近若干次姿态推理的平均耗时（毫秒） */
@@ -13,6 +15,8 @@ export interface PerfSnapshot {
   inferenceMaxMs: number;
   /** 识别器特征计算平均耗时（毫秒） */
   processMs: number;
+  /** 累计：到达的新视频帧中没有被推理的帧数（presented − detections，>= 0） */
+  droppedFrames: number;
 }
 
 const WINDOW_MS = 1000;
@@ -51,33 +55,46 @@ export class PerfMonitor {
   private readonly loopStamps = new Float64Array(STAMP_CAPACITY);
   private loopHead = 0;
   private loopCount = 0;
+  private readonly presentedStamps = new Float64Array(STAMP_CAPACITY);
+  private presentedHead = 0;
+  private presentedCount = 0;
+  private presentedTotal = 0;
   private readonly detStamps = new Float64Array(STAMP_CAPACITY);
   private detHead = 0;
   private detCount = 0;
+  private detTotal = 0;
   private readonly infDurations = new Float64Array(DURATION_CAPACITY);
   private readonly procDurations = new Float64Array(DURATION_CAPACITY);
   private durHead = 0;
   private durCount = 0;
   private readonly out: PerfSnapshot = {
     loopFps: 0,
+    cameraFps: 0,
     detectionFps: 0,
     inferenceMs: 0,
     inferenceMaxMs: 0,
     processMs: 0,
+    droppedFrames: 0,
   };
 
   reset(): void {
     this.loopHead = 0;
     this.loopCount = 0;
+    this.presentedHead = 0;
+    this.presentedCount = 0;
+    this.presentedTotal = 0;
     this.detHead = 0;
     this.detCount = 0;
+    this.detTotal = 0;
     this.durHead = 0;
     this.durCount = 0;
     this.out.loopFps = 0;
+    this.out.cameraFps = 0;
     this.out.detectionFps = 0;
     this.out.inferenceMs = 0;
     this.out.inferenceMaxMs = 0;
     this.out.processMs = 0;
+    this.out.droppedFrames = 0;
   }
 
   recordLoop(now: number): void {
@@ -85,9 +102,17 @@ export class PerfMonitor {
     if (this.loopCount < STAMP_CAPACITY) this.loopCount += 1;
   }
 
+  /** 登记一个到达浏览器的新视频帧（requestVideoFrameCallback 回调时刻） */
+  recordPresented(now: number): void {
+    this.presentedHead = ringPush(this.presentedStamps, this.presentedHead, now);
+    if (this.presentedCount < STAMP_CAPACITY) this.presentedCount += 1;
+    this.presentedTotal += 1;
+  }
+
   recordDetection(now: number, inferenceMs: number, processMs: number): void {
     this.detHead = ringPush(this.detStamps, this.detHead, now);
     if (this.detCount < STAMP_CAPACITY) this.detCount += 1;
+    this.detTotal += 1;
     this.infDurations[this.durHead] = inferenceMs;
     this.procDurations[this.durHead] = processMs;
     this.durHead = (this.durHead + 1) % DURATION_CAPACITY;
@@ -98,7 +123,14 @@ export class PerfMonitor {
   snapshot(now: number): PerfSnapshot {
     const out = this.out;
     out.loopFps = windowFps(this.loopStamps, this.loopHead, this.loopCount, now);
+    out.cameraFps = windowFps(
+      this.presentedStamps,
+      this.presentedHead,
+      this.presentedCount,
+      now,
+    );
     out.detectionFps = windowFps(this.detStamps, this.detHead, this.detCount, now);
+    out.droppedFrames = Math.max(0, this.presentedTotal - this.detTotal);
     if (this.durCount === 0) {
       out.inferenceMs = 0;
       out.inferenceMaxMs = 0;
@@ -124,9 +156,11 @@ export class PerfMonitor {
 export function copyPerfSnapshot(src: PerfSnapshot): PerfSnapshot {
   return {
     loopFps: src.loopFps,
+    cameraFps: src.cameraFps,
     detectionFps: src.detectionFps,
     inferenceMs: src.inferenceMs,
     inferenceMaxMs: src.inferenceMaxMs,
     processMs: src.processMs,
+    droppedFrames: src.droppedFrames,
   };
 }

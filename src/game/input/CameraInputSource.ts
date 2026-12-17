@@ -26,7 +26,15 @@ export const CAMERA_SOURCE_DEFAULTS = {
 
 const GUARD_RANK: Record<GuardLevel, number> = { none: 0, half: 1, full: 2 };
 const MAX_QUEUED_PUNCHES = 2;
+const MAX_SEEN_IDS = 64;
 const NEVER = Number.NEGATIVE_INFINITY;
+
+interface StrikeEntry {
+  side: Side;
+  speed: number | null;
+  /** 来源识别事件 ID（追溯与去重；旧事件缺省 ID 时为空） */
+  actionId?: string;
+}
 
 function normalizeGuard(level: GuardLevel | null | undefined): GuardLevel {
   return level === 'full' || level === 'half' ? level : 'none';
@@ -52,12 +60,15 @@ export class CameraInputSource implements InputSource {
   private enabled = true;
   private disposed = false;
 
-  private punchQueue: Array<{ side: Side; speed: number | null }> = [];
-  private hookQueue: Array<{ side: Side; speed: number | null }> = [];
+  private punchQueue: StrikeEntry[] = [];
+  private hookQueue: StrikeEntry[] = [];
   private dodgeQueue: DodgeDirection | null = null;
   private readonly nextPunchAt: Record<Side, number> = { left: NEVER, right: NEVER };
   private nextDodgeAt = NEVER;
   private lastEventTs = NEVER;
+  /** 已处理过的事件 ID（环形保留最近若干条）：同一条识别事件绝不重复兑换为输入 */
+  private readonly seenIds = new Set<string>();
+  private readonly seenOrder: string[] = [];
 
   private guardLatchLevel: GuardLevel = 'none';
   private guardLatchUntil = NEVER;
@@ -77,19 +88,24 @@ export class CameraInputSource implements InputSource {
   /** 喂入一条视觉动作事件；返回是否被接受为有效输入 */
   ingestEvent(event: ActionEvent): boolean {
     if (!this.enabled || this.disposed) return false;
+    const id = typeof event.id === 'string' && event.id.length > 0 ? event.id : null;
+    if (id !== null) {
+      if (this.seenIds.has(id)) return false;
+      this.markSeen(id);
+    }
     const ts = Number.isFinite(event.timestamp) ? event.timestamp : this.now();
     if (ts < this.lastEventTs) return false;
     this.lastEventTs = ts;
 
     switch (event.type) {
       case 'PUNCH_LEFT':
-        return this.queueStrike('left', 'straight', ts, event.metrics?.speed ?? null);
+        return this.queueStrike('left', 'straight', ts, event.metrics?.speed ?? null, id);
       case 'PUNCH_RIGHT':
-        return this.queueStrike('right', 'straight', ts, event.metrics?.speed ?? null);
+        return this.queueStrike('right', 'straight', ts, event.metrics?.speed ?? null, id);
       case 'HOOK_LEFT':
-        return this.queueStrike('left', 'hook', ts, event.metrics?.speed ?? null);
+        return this.queueStrike('left', 'hook', ts, event.metrics?.speed ?? null, id);
       case 'HOOK_RIGHT':
-        return this.queueStrike('right', 'hook', ts, event.metrics?.speed ?? null);
+        return this.queueStrike('right', 'hook', ts, event.metrics?.speed ?? null, id);
       case 'DODGE_LEFT':
         return this.queueDodge('left', ts);
       case 'DODGE_RIGHT':
@@ -127,7 +143,20 @@ export class CameraInputSource implements InputSource {
     this.dodgeQueue = null;
     const punches = punchEntries.map((entry) => entry.side);
     const hooks = hookEntries.map((entry) => entry.side);
-    const frame: InputFrame = { punches, hooks, dodge, guard: this.resolveGuard() };
+    const strikeIds: Partial<Record<Side, string>> = {};
+    for (const entry of punchEntries) {
+      if (entry.actionId !== undefined) strikeIds[entry.side] = entry.actionId;
+    }
+    for (const entry of hookEntries) {
+      if (entry.actionId !== undefined) strikeIds[entry.side] = entry.actionId;
+    }
+    const frame: InputFrame = {
+      punches,
+      hooks,
+      dodge,
+      guard: this.resolveGuard(),
+      ...(Object.keys(strikeIds).length > 0 ? { strikeIds } : {}),
+    };
     // 引擎优先消费勾拳队列，速度随之取最后一记被消费的出拳
     const speed =
       hookEntries.length > 0
@@ -157,6 +186,15 @@ export class CameraInputSource implements InputSource {
 
   // ---------------------------------------------------------------- internal
 
+  private markSeen(id: string): void {
+    this.seenIds.add(id);
+    this.seenOrder.push(id);
+    while (this.seenOrder.length > MAX_SEEN_IDS) {
+      const old = this.seenOrder.shift();
+      if (old !== undefined) this.seenIds.delete(old);
+    }
+  }
+
   private clearBuffered(): void {
     this.punchQueue = [];
     this.hookQueue = [];
@@ -172,6 +210,7 @@ export class CameraInputSource implements InputSource {
     kind: 'straight' | 'hook',
     ts: number,
     speed: number | null,
+    actionId: string | null,
   ): boolean {
     if (ts < this.nextPunchAt[side]) return false;
     const queue = kind === 'hook' ? this.hookQueue : this.punchQueue;
@@ -179,7 +218,7 @@ export class CameraInputSource implements InputSource {
     this.nextPunchAt[side] = ts + this.punchCooldownMs;
     const recorded =
       typeof speed === 'number' && Number.isFinite(speed) && speed > 0 ? speed : null;
-    queue.push({ side, speed: recorded });
+    queue.push({ side, speed: recorded, ...(actionId !== null ? { actionId } : {}) });
     return true;
   }
 

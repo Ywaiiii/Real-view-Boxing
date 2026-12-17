@@ -152,6 +152,12 @@ export class BoxerRig {
   private flash = 0;
   private prevHitFlash = 0;
 
+  /**
+   * CAMERA 模式下为 true：玩家真实出拳由第一人称拳套层（FirstPersonGloves）跟随真实手腕呈现，
+   * 侧面玩家模型不再播放预设的出拳动画，而是保持守备姿态；其他状态（受击/闪避/KO）不受影响。
+   */
+  suppressAttackAnim = false;
+
   constructor(scene: Scene, id: FighterId) {
     this.id = id;
     this.palette = PALETTES[id];
@@ -186,20 +192,22 @@ export class BoxerRig {
     this.trails.right = [];
     this.container.rotation = 0;
     this.container.y = this.baseY;
-    const target = this.computeTarget(fighter, 0, true);
+    const view = this.effectiveFighter(fighter);
+    const target = this.computeTarget(view, 0, true);
     this.snapTo(target);
-    this.draw(fighter, target, 0);
+    this.draw(view, target, 0);
   }
 
   update(fighter: FighterSnapshot, dtMs: number, time: number, reduceMotion: boolean): void {
+    const view = this.effectiveFighter(fighter);
     const dtSec = Math.max(0, dtMs) / 1000;
-    const target = this.computeTarget(fighter, time, reduceMotion);
+    const target = this.computeTarget(view, time, reduceMotion);
 
     let speed = 14;
-    if (fighter.state === 'attack') speed = 36;
-    else if (fighter.state === 'dodge') speed = 26;
-    else if (fighter.state === 'hitstun') speed = 44;
-    else if (fighter.state === 'guardBroken') speed = 20;
+    if (view.state === 'attack') speed = 36;
+    else if (view.state === 'dodge') speed = 26;
+    else if (view.state === 'hitstun') speed = 44;
+    else if (view.state === 'guardBroken') speed = 20;
 
     const k = dtSec <= 0 ? 0 : 1 - Math.exp(-speed * dtSec);
     const c = this.cur;
@@ -250,8 +258,16 @@ export class BoxerRig {
       lead: { handX: c.lhx, handY: c.lhy, elbowX: c.lex, elbowY: c.ley },
       rear: { handX: c.rhx, handY: c.rhy, elbowX: c.rex, elbowY: c.rey },
     };
-    this.updateTrails(fighter, drawPose, dtSec, reduceMotion);
-    this.draw(fighter, drawPose, time);
+    this.updateTrails(view, drawPose, dtSec, reduceMotion);
+    this.draw(view, drawPose, time);
+  }
+
+  /** CAMERA 第一人称拳套生效时，玩家模型不播预设出拳动画（保持守备/受击/闪避/KO） */
+  private effectiveFighter(fighter: FighterSnapshot): FighterSnapshot {
+    if (!this.suppressAttackAnim || this.id !== 'player' || fighter.state !== 'attack') {
+      return fighter;
+    }
+    return { ...fighter, state: 'idle', attack: null };
   }
 
   /** 出拳拖影：只在 strike 阶段采样，按固定寿命衰减；reduceMotion 时不产生拖影 */

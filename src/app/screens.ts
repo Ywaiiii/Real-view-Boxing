@@ -1,1 +1,1 @@
-export type Screen = 'home' | 'modes' | 'cameraSetup' | 'vision' | 'fight' | 'settings';
+export type Screen = 'home' | 'modes' | 'cameraSetup' | 'vision' | 'sync' | 'fight' | 'settings';

@@ -70,6 +70,15 @@ export function HomePage() {
           <button
             type="button"
             className={styles.navLink}
+            onClick={() => navigate('sync')}
+            data-testid="home-nav-sync"
+          >
+            <MoveIcon />
+            <span>同步实验室</span>
+          </button>
+          <button
+            type="button"
+            className={styles.navLink}
             onClick={() => navigate('vision')}
             data-testid="home-nav-vision"
           >
@@ -135,6 +144,15 @@ export function HomePage() {
               data-testid="home-vision-button"
             >
               动作识别测试
+            </Button>
+            <Button
+              variant="secondary"
+              size="lg"
+              icon={<MoveIcon />}
+              onClick={() => navigate('sync')}
+              data-testid="home-sync-button"
+            >
+              同步实验室
             </Button>
             <Button
               variant="secondary"

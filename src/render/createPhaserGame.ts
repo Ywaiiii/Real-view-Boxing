@@ -1,8 +1,11 @@
 import type { GameSession } from '../game/session/GameSession';
+import type { GloveRuntime } from '../vision/glove/GloveRuntime';
 import { SCENE_HEIGHT, SCENE_WIDTH } from './fight/layout';
 
 export interface PhaserGameOptions {
   reduceMotion?: boolean;
+  /** CAMERA 模式的第一人称拳套数据源（由 VisionLoop 逐帧写入） */
+  gloveRuntime?: GloveRuntime | null;
 }
 
 export interface PhaserGameHandle {
@@ -13,7 +16,7 @@ export interface PhaserGameHandle {
   wake: () => void;
 }
 
-async function ensureFontsReady(): Promise<void> {
+export async function ensureFontsReady(): Promise<void> {
   if (typeof document === 'undefined' || !('fonts' in document)) return;
   try {
     await Promise.all([
@@ -40,7 +43,10 @@ export async function createPhaserGame(
   const PhaserLib = await import('phaser');
   const { FightScene } = await import('./fight/FightScene');
 
-  const scene = new FightScene(session, { reduceMotion: options.reduceMotion });
+  const scene = new FightScene(session, {
+    reduceMotion: options.reduceMotion,
+    gloveRuntime: options.gloveRuntime ?? null,
+  });
 
   const game = new PhaserLib.Game({
     type: PhaserLib.AUTO,

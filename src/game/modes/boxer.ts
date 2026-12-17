@@ -40,6 +40,8 @@ export interface AttackStarted {
   kind: PunchKind;
   windupMs: number;
   totalMs: number;
+  /** 来源识别事件的唯一动作 ID（输入帧未携带时为空） */
+  actionId?: string;
 }
 
 export interface ApplyInputOptions {
@@ -66,7 +68,7 @@ export class BoxerActor {
   guardLevel: GuardLevel = 'none';
   attack: AttackState | null = null;
   dodge: DodgeState | null = null;
-  pendingPunch: { hand: Side; kind: PunchKind; atMs: number } | null = null;
+  pendingPunch: { hand: Side; kind: PunchKind; atMs: number; actionId?: string } | null = null;
   lastStaminaSpendAtMs = 0;
   lastHitAtMs = NEVER;
   combo: { lastHand: Side | null; lastHitAtMs: number; hits: number } = {
@@ -130,21 +132,30 @@ export class BoxerActor {
     }
     if (input.hooks.length > 0) {
       const hand = input.hooks[input.hooks.length - 1];
-      if (hand) this.pendingPunch = { hand, kind: 'hook', atMs: nowMs };
+      if (hand) {
+        this.pendingPunch = { hand, kind: 'hook', atMs: nowMs, actionId: input.strikeIds?.[hand] };
+      }
     } else if (input.punches.length > 0) {
       const hand = input.punches[input.punches.length - 1];
-      if (hand) this.pendingPunch = { hand, kind: 'straight', atMs: nowMs };
+      if (hand) {
+        this.pendingPunch = {
+          hand,
+          kind: 'straight',
+          atMs: nowMs,
+          actionId: input.strikeIds?.[hand],
+        };
+      }
     }
 
     if (this.state !== 'idle') return null;
 
     if (this.pendingPunch) {
-      const { hand, kind } = this.pendingPunch;
+      const { hand, kind, actionId } = this.pendingPunch;
       this.pendingPunch = null;
       if (opts.allowAttack === false) return null;
       const rule = kind === 'hook' ? BOXING_RULES.hook : BOXING_RULES.punch;
       if (this.stamina >= rule.staminaCost) {
-        return this.startAttack(hand, kind, nowMs, opts.windupOverride);
+        return this.startAttack(hand, kind, nowMs, opts.windupOverride, actionId);
       }
     }
 
@@ -154,7 +165,13 @@ export class BoxerActor {
     return null;
   }
 
-  startAttack(hand: Side, kind: PunchKind, nowMs: number, windupOverride?: number): AttackStarted {
+  startAttack(
+    hand: Side,
+    kind: PunchKind,
+    nowMs: number,
+    windupOverride?: number,
+    actionId?: string,
+  ): AttackStarted {
     const rule = kind === 'hook' ? BOXING_RULES.hook : BOXING_RULES.punch;
     const windupMs =
       windupOverride ?? (this.windupOverride !== null ? this.windupOverride : rule.playerWindupMs);
@@ -169,12 +186,13 @@ export class BoxerActor {
       hitAtMs: windupMs,
       totalMs,
       resolved: false,
+      ...(actionId !== undefined ? { actionId } : {}),
     };
     this.dodge = null;
     this.stamina = Math.max(0, this.stamina - rule.staminaCost);
     this.lastStaminaSpendAtMs = nowMs;
     this.actionSerial += 1;
-    return { hand, kind, windupMs, totalMs };
+    return { hand, kind, windupMs, totalMs, ...(actionId !== undefined ? { actionId } : {}) };
   }
 
   startDodge(direction: DodgeDirection, nowMs: number): DodgeDirection {
@@ -343,6 +361,7 @@ export class BoxerActor {
         resolved: a.resolved,
         progress: clamp(a.elapsedMs / Math.max(1, a.hitAtMs), 0, 1),
         phase,
+        ...(a.actionId !== undefined ? { actionId: a.actionId } : {}),
       };
     }
 

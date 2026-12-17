@@ -89,6 +89,7 @@ export function VisionEventLog({ entries, onClear }: VisionEventLogProps) {
                 className={styles.row}
                 data-testid="vision-event-row"
                 data-type={event.type}
+                data-action-id={event.id ?? ''}
                 data-side={event.side ?? 'none'}
                 data-confidence={event.confidence.toFixed(3)}
                 data-timestamp={event.timestamp.toFixed(1)}

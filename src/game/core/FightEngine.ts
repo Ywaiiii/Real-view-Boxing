@@ -214,23 +214,33 @@ export class FightEngine {
     if (input.hooks.length > 0) {
       const hand = input.hooks[input.hooks.length - 1];
       if (hand) {
-        fighter.pendingPunch = { hand, kind: 'hook', atMs: nowMs };
+        fighter.pendingPunch = {
+          hand,
+          kind: 'hook',
+          atMs: nowMs,
+          actionId: input.strikeIds?.[hand],
+        };
       }
     } else if (input.punches.length > 0) {
       const hand = input.punches[input.punches.length - 1];
       if (hand) {
-        fighter.pendingPunch = { hand, kind: 'straight', atMs: nowMs };
+        fighter.pendingPunch = {
+          hand,
+          kind: 'straight',
+          atMs: nowMs,
+          actionId: input.strikeIds?.[hand],
+        };
       }
     }
 
     if (fighter.state !== 'idle') return;
 
     if (fighter.pendingPunch) {
-      const { hand, kind } = fighter.pendingPunch;
+      const { hand, kind, actionId } = fighter.pendingPunch;
       fighter.pendingPunch = null;
       const rule = kind === 'hook' ? BOXING_RULES.hook : BOXING_RULES.punch;
       if (fighter.stamina >= rule.staminaCost) {
-        this.startAttack(fighter, hand, kind, nowMs, events);
+        this.startAttack(fighter, hand, kind, nowMs, events, actionId);
         return;
       }
     }
@@ -246,6 +256,7 @@ export class FightEngine {
     kind: PunchKind,
     nowMs: number,
     events: GameEvent[],
+    actionId?: string,
   ): void {
     const rule = kind === 'hook' ? BOXING_RULES.hook : BOXING_RULES.punch;
     const windupMs = fighter.id === 'player' ? rule.playerWindupMs : this.profile.windupMs;
@@ -257,6 +268,7 @@ export class FightEngine {
       hitAtMs: windupMs,
       totalMs,
       resolved: false,
+      ...(actionId !== undefined ? { actionId } : {}),
     };
 
     fighter.state = 'attack';
@@ -280,6 +292,7 @@ export class FightEngine {
       windupMs,
       totalMs,
       atMs: nowMs,
+      ...(actionId !== undefined ? { actionId } : {}),
     });
   }
 
@@ -660,6 +673,7 @@ export class FightEngine {
         resolved: a.resolved,
         progress: clamp(a.elapsedMs / Math.max(1, a.hitAtMs), 0, 1),
         phase,
+        ...(a.actionId !== undefined ? { actionId: a.actionId } : {}),
       };
     }
 

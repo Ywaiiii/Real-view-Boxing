@@ -26,6 +26,11 @@ export interface InputFrame {
    * CAMERA 使用识别器输出的真实 3D 腕速；键盘按按键节奏估算；未提供时引擎使用默认值。
    */
   punchSpeed?: number;
+  /**
+   * 本帧出拳动作对应的识别事件 ID（左右各一，可选）。
+   * CAMERA 来源携带识别器生成的唯一动作 ID，用于追溯与去重；键盘来源不提供。
+   */
+  strikeIds?: Partial<Record<Side, string>>;
 }
 
 export type TrainingQuality = 'clean' | 'glance';
@@ -166,6 +171,8 @@ export interface AttackState {
   hitAtMs: number;
   totalMs: number;
   resolved: boolean;
+  /** 来源识别事件的唯一动作 ID（键盘 / AI 来源为空） */
+  actionId?: string;
 }
 
 export interface DodgeState {
@@ -199,7 +206,7 @@ export interface FighterState {
   lastStaminaSpendAtMs: number;
   lastHitAtMs: number;
   combo: ComboTracking;
-  pendingPunch: { hand: Side; kind: PunchKind; atMs: number } | null;
+  pendingPunch: { hand: Side; kind: PunchKind; atMs: number; actionId?: string } | null;
   score: number;
   /** 供 AI 观察玩家出拳节奏，每次开始出拳自增 */
   actionSerial: number;
@@ -215,6 +222,8 @@ export interface AttackSnapshot {
   /** 0..1 出拳在命中瞬间的伸展进度，可用于表现层 */
   progress: number;
   phase: 'windup' | 'strike' | 'recover';
+  /** 来源识别事件的唯一动作 ID（键盘 / AI 来源为空） */
+  actionId?: string;
 }
 
 export interface DodgeSnapshot {
@@ -286,6 +295,8 @@ export type GameEvent =
       kind: PunchKind;
       windupMs: number;
       totalMs: number;
+      /** 来源识别事件的唯一动作 ID（键盘 / AI 来源不携带） */
+      actionId?: string;
     })
   | (GameEventBase & {
       type: 'hit';

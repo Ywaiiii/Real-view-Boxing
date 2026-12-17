@@ -141,6 +141,7 @@ export class RhythmEngine implements ModeEngine {
           windupMs: started.windupMs,
           totalMs: started.totalMs,
           atMs: nowMs,
+          ...(started.actionId !== undefined ? { actionId: started.actionId } : {}),
         });
       }
     }

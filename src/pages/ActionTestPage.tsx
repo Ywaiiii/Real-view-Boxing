@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { PoseLandmarker } from '@mediapipe/tasks-vision';
 import { detectCameraSupport, type CameraCapabilities } from '../app/capabilities';
 import { cameraSupportError, type CameraErrorInfo } from '../app/cameraErrors';
 import { cameraSession } from '../app/cameraSession';
@@ -33,7 +32,7 @@ import {
 } from '../vision/config';
 import { deriveVisionGuidance } from '../vision/guidance';
 import { copyPerfSnapshot, type PerfSnapshot } from '../vision/perf';
-import { disposePoseLandmarker, loadPoseLandmarker } from '../vision/poseLandmarker';
+import { disposePoseEngine, loadPoseEngine, type PoseEngine } from '../vision/poseEngine';
 import { SkeletonOverlay } from '../vision/skeletonOverlay';
 import { deriveRecognitionStatus } from '../vision/status';
 import {
@@ -51,15 +50,17 @@ const MAX_EVENT_ROWS = 30;
 
 const EMPTY_PERF: PerfSnapshot = {
   loopFps: 0,
+  cameraFps: 0,
   detectionFps: 0,
   inferenceMs: 0,
   inferenceMaxMs: 0,
   processMs: 0,
+  droppedFrames: 0,
 };
 
-interface LandmarkerState {
+interface EngineState {
   status: ModelStatus;
-  landmarker: PoseLandmarker | null;
+  engine: PoseEngine | null;
   delegate: PoseDelegate | null;
   loadMs: number;
   error: string | null;
@@ -142,9 +143,9 @@ export function ActionTestPage() {
   );
   const [preset, setPreset] = useState<RecognizerPresetId | 'custom'>(initialSensitivity);
 
-  const [landmarkerState, setLandmarkerState] = useState<LandmarkerState>({
+  const [engineState, setEngineState] = useState<EngineState>({
     status: 'idle',
-    landmarker: null,
+    engine: null,
     delegate: null,
     loadMs: 0,
     error: null,
@@ -183,16 +184,16 @@ export function ActionTestPage() {
   const mirrorRef = useRef(mirrorCamera);
   mirrorRef.current = mirrorCamera;
 
-  // ---------- 本地模型加载（PoseLandmarker：WASM + 模型均来自站点静态目录） ----------
+  // ---------- 本地推理引擎加载（PoseEngine：Worker 优先；WASM + 模型均来自站点静态目录） ----------
   const loadModel = useCallback(() => {
     const token = ++loadTokenRef.current;
-    setLandmarkerState((prev) => ({ ...prev, status: 'loading', error: null }));
-    loadPoseLandmarker()
+    setEngineState((prev) => ({ ...prev, status: 'loading', error: null }));
+    loadPoseEngine()
       .then((loaded) => {
         if (token !== loadTokenRef.current) return;
-        setLandmarkerState({
+        setEngineState({
           status: 'ready',
-          landmarker: loaded.landmarker,
+          engine: loaded.engine,
           delegate: loaded.delegate,
           loadMs: loaded.loadMs,
           error: null,
@@ -200,9 +201,9 @@ export function ActionTestPage() {
       })
       .catch((error: unknown) => {
         if (token !== loadTokenRef.current) return;
-        setLandmarkerState({
+        setEngineState({
           status: 'error',
-          landmarker: null,
+          engine: null,
           delegate: null,
           loadMs: 0,
           error: error instanceof Error ? error.message : String(error),
@@ -220,7 +221,7 @@ export function ActionTestPage() {
 
   const reloadModel = useCallback(() => {
     loopRef.current?.stop();
-    disposePoseLandmarker();
+    disposePoseEngine();
     loadModel();
   }, [loadModel]);
 
@@ -259,15 +260,15 @@ export function ActionTestPage() {
   useEffect(() => {
     const video = videoRef.current;
     const canvas = canvasRef.current;
-    const landmarker = landmarkerState.landmarker;
-    if (cam.status !== 'ready' || !cam.stream || !video || !canvas || !landmarker) {
+    const engine = engineState.engine;
+    if (cam.status !== 'ready' || !cam.stream || !video || !canvas || !engine) {
       return;
     }
     const overlay = new SkeletonOverlay(canvas, mirrorRef.current);
     overlayRef.current = overlay;
     const loop = new VisionLoop({
       video,
-      landmarker,
+      engine,
       recognizer,
       overlay,
       callbacks: {
@@ -289,8 +290,8 @@ export function ActionTestPage() {
   }, [
     cam.status,
     cam.stream,
-    landmarkerState.status,
-    landmarkerState.landmarker,
+    engineState.status,
+    engineState.engine,
     recognizer,
     loopNonce,
     handleEvents,
@@ -394,7 +395,7 @@ export function ActionTestPage() {
 
   const recognitionStatus = deriveRecognitionStatus({
     cameraStatus: cameraStatusAttr,
-    modelStatus: landmarkerState.status,
+    modelStatus: engineState.status,
     loopRunning,
     loopError: loopError !== null,
     hasProcessedFrame: debug.timestamp > 0,
@@ -403,14 +404,14 @@ export function ActionTestPage() {
   });
 
   const modelChipText =
-    landmarkerState.status === 'ready'
-      ? `模型就绪 · ${landmarkerState.delegate ?? 'CPU'}`
-      : landmarkerState.status === 'loading'
+    engineState.status === 'ready'
+      ? `模型就绪 · ${engineState.delegate ?? 'CPU'}`
+      : engineState.status === 'loading'
         ? '模型加载中…'
-        : landmarkerState.status === 'error'
+        : engineState.status === 'error'
           ? '模型加载失败'
           : '模型未加载';
-  const modelChipAttr = landmarkerState.status;
+  const modelChipAttr = engineState.status;
 
   const guidance =
     cameraReady && loopRunning
@@ -426,9 +427,9 @@ export function ActionTestPage() {
   if (cameraReady) {
     if (loopError) {
       stageHint = `识别循环异常：${loopError}`;
-    } else if (landmarkerState.status === 'loading') {
+    } else if (engineState.status === 'loading') {
       stageHint = '正在加载本地 MediaPipe Pose 模型（WASM + pose_landmarker_lite）…';
-    } else if (landmarkerState.status === 'error') {
+    } else if (engineState.status === 'error') {
       stageHint = '模型加载失败 · 请点击下方“重新加载模型”重试';
     } else if (loopRunning) {
       if (recognitionStatus === 'no-person') {
@@ -654,15 +655,15 @@ export function ActionTestPage() {
               />
             ) : null}
 
-            {landmarkerState.status === 'error' ? (
+            {engineState.status === 'error' ? (
               <div className={styles.alert} role="alert" data-testid="vision-model-error">
                 <div>
                   <strong>姿态模型加载失败</strong>
                   <p>
                     未能从本地静态资源加载 MediaPipe Pose Landmarker（WASM / 模型）。请确认站点{' '}
                     <code>public/mediapipe</code> 目录完整，然后重试。
-                    {landmarkerState.error ? (
-                      <span className={styles.alertDetail}>错误信息：{landmarkerState.error}</span>
+                    {engineState.error ? (
+                      <span className={styles.alertDetail}>错误信息：{engineState.error}</span>
                     ) : null}
                   </p>
                 </div>
@@ -733,9 +734,9 @@ export function ActionTestPage() {
             cameraStatus={cameraStatusAttr}
             cameraStatusText={cameraStatusText}
             cameraDetail={cameraDetail}
-            modelStatus={landmarkerState.status}
-            delegate={landmarkerState.delegate}
-            loadMs={landmarkerState.loadMs}
+            modelStatus={engineState.status}
+            delegate={engineState.delegate}
+            loadMs={engineState.loadMs}
             loopRunning={loopRunning}
             onResetCounts={resetCounts}
           />

@@ -104,6 +104,54 @@
   text-align: center;
 }
 
+/* 3D 第一人称 / 2D 侧视 视角切换（仅镜头模式显示） */
+.viewToggle {
+  position: absolute;
+  right: 14px;
+  bottom: 58px;
+  z-index: 8;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px 6px 12px;
+  border: 1px solid var(--amber-line);
+  border-radius: var(--radius-pill);
+  background: rgba(14, 12, 8, 0.82);
+  color: var(--bone);
+  font-family: var(--font-condensed);
+  font-size: 0.78rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  cursor: pointer;
+  backdrop-filter: blur(6px);
+  transition:
+    background var(--speed-fast),
+    border-color var(--speed-fast),
+    transform 90ms ease;
+}
+
+.viewToggle:hover {
+  background: rgba(34, 26, 10, 0.92);
+  border-color: rgba(217, 164, 65, 0.8);
+}
+
+.viewToggle:active {
+  transform: translateY(1px) scale(0.97);
+}
+
+.viewToggleLabel {
+  color: #ffd166;
+  white-space: nowrap;
+}
+
+.viewToggleAction {
+  padding: 2px 8px;
+  border-radius: var(--radius-pill);
+  background: rgba(217, 164, 65, 0.18);
+  color: var(--bone-soft);
+  white-space: nowrap;
+}
+
 .pip {
   position: absolute;
   left: 18px;
@@ -265,6 +313,12 @@
 }
 
 @media (max-width: 900px) {
+  .viewToggle {
+    right: 10px;
+    bottom: 48px;
+    padding: 4px 8px 4px 10px;
+    font-size: 0.7rem;
+  }
   .pip {
     width: 124px;
     left: 10px;

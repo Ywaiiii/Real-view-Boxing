@@ -128,9 +128,16 @@ function resetHandDebug(hand: VisionDebugState['left']): void {
  * 格挡要求双手高位（抬升 + 靠近中线 + 屈肘 + 前伸 + 肘低于腕）持续保持；
  * 闪避基于肩部中线的横向偏移、峰值速度、时间窗位移幅度与自适应站姿基线。
  */
+/** 全局实例序号：区分同一页面里先后创建的多个识别器（如对局与同步实验室） */
+let recognizerInstanceSeq = 0;
+
 export class ActionRecognizer {
   private config: ActionRecognizerConfig;
   private aspect: number;
+  /** 实例标签，参与事件 ID 前缀，保证跨实例唯一 */
+  private readonly instanceTag: string;
+  /** 事件序号：只在实例内单调递增，reset 不清零（避免重置后复用旧 ID） */
+  private eventSerial = 0;
   private readonly filters = new OneEuroBank(SIDE_FILTER_BASE + 2 * SIDE_FILTER_STRIDE);
   private readonly history = new PoseHistory(HISTORY_CAPACITY);
   private readonly sides: [SideRuntime, SideRuntime] = [createSideRuntime(), createSideRuntime()];
@@ -247,6 +254,8 @@ export class ActionRecognizer {
   constructor(config: Partial<ActionRecognizerConfig> = {}, aspect = 4 / 3) {
     this.config = { ...DEFAULT_RECOGNIZER_CONFIG, ...config };
     this.aspect = clamp(aspect, 0.2, 5);
+    recognizerInstanceSeq += 1;
+    this.instanceTag = recognizerInstanceSeq.toString(36);
     this.debug.counts = this.counts;
   }
 
@@ -1210,7 +1219,9 @@ export class ActionRecognizer {
     this.lastEventType = type;
     this.lastEventAt = timestamp;
     this.lastConfidence = confidence;
+    this.eventSerial += 1;
     this.pending.push({
+      id: `act-${this.instanceTag}-${this.eventSerial.toString(36)}`,
       type,
       timestamp,
       confidence,

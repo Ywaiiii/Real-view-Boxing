@@ -9,10 +9,40 @@ describe('PerfMonitor', () => {
     const snap = perf.snapshot(1000);
     expect(snap).toEqual({
       loopFps: 0,
+      cameraFps: 0,
       detectionFps: 0,
       inferenceMs: 0,
       inferenceMaxMs: 0,
       processMs: 0,
+      droppedFrames: 0,
+    });
+  });
+
+  it('统计视频新帧到达帧率与丢帧数（presented − detections）', () => {
+    const perf = new PerfMonitor();
+    for (let i = 0; i < 30; i += 1) {
+      const t = 1000 + i * (1000 / 30);
+      perf.recordPresented(t);
+      if (i % 2 === 0) perf.recordDetection(t, 9, 0.03);
+    }
+    const snap = perf.snapshot(2000);
+    expect(snap.cameraFps).toBeGreaterThan(28);
+    expect(snap.cameraFps).toBeLessThan(31);
+    expect(snap.detectionFps).toBeGreaterThan(13);
+    expect(snap.detectionFps).toBeLessThan(16);
+    expect(snap.droppedFrames).toBe(15);
+    // 未到达的帧不会让丢帧数为负
+    perf.recordDetection(2000, 9, 0.03);
+    expect(perf.snapshot(2000).droppedFrames).toBe(14);
+    perf.reset();
+    expect(perf.snapshot(2000)).toEqual({
+      loopFps: 0,
+      cameraFps: 0,
+      detectionFps: 0,
+      inferenceMs: 0,
+      inferenceMaxMs: 0,
+      processMs: 0,
+      droppedFrames: 0,
     });
   });
 

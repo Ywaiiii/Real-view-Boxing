@@ -4,10 +4,20 @@ import { SIM_STEP_MS } from '../../src/game/core/rules';
 import type { GameEvent, GuardLevel } from '../../src/game/core/types';
 import { CameraInputSource, type CameraSourceOptions } from '../../src/game/input/CameraInputSource';
 import { InputRouter } from '../../src/game/input/InputRouter';
+import { BoxerActor } from '../../src/game/modes/boxer';
+import { ActionRecognizer } from '../../src/vision/ActionRecognizer';
 import type { ActionEvent, ActionEventType } from '../../src/vision/types';
 import { EMPTY, expectEvent, punch } from './helpers';
+import { buildPose, FIXTURE_ASPECT, type PoseOptions } from './visionFixtures';
 
-function actionEvent(type: ActionEventType, timestamp: number): ActionEvent {
+let actionEventSeq = 0;
+
+function actionEvent(
+  type: ActionEventType,
+  timestamp: number,
+  overrides: Partial<ActionEvent> = {},
+): ActionEvent {
+  actionEventSeq += 1;
   const side =
     type === 'PUNCH_LEFT' || type === 'DODGE_LEFT' || type === 'HOOK_LEFT'
       ? 'left'
@@ -15,11 +25,13 @@ function actionEvent(type: ActionEventType, timestamp: number): ActionEvent {
         ? 'right'
         : null;
   return {
+    id: overrides.id ?? `test-${actionEventSeq}`,
     type,
     timestamp,
     confidence: 0.92,
     side,
     metrics: { speed: 0, extension: 0, amplitude: 0, displacement: 0, visibility: 1 },
+    ...overrides,
   };
 }
 
@@ -502,5 +514,103 @@ describe('CameraInputSource 接入输入路由与战斗引擎', () => {
     expect(dodgeEvent.scoreGain).toBe(8);
     expect(engine.getSnapshot().player.hp).toBe(100);
     expect(engine.getSnapshot().player.score).toBeGreaterThanOrEqual(8);
+  });
+});
+
+describe('动作 ID 去重与传递', () => {
+  it('同一动作 ID 重复投递只兑换一次输入（即使冷却已过、时间戳不同）', () => {
+    const { source } = makeCamera({ punchCooldownMs: 100 });
+    const ev = actionEvent('PUNCH_LEFT', 1000, { id: 'act-x-1' });
+    expect(source.ingestEvent(ev)).toBe(true);
+    expect(source.poll().punches).toEqual(['left']);
+    expect(source.ingestEvent({ ...ev, timestamp: 2000 })).toBe(false);
+    expect(source.poll().punches).toEqual([]);
+    // 新 ID 的同手事件在冷却结束后正常生效
+    expect(source.ingestEvent(actionEvent('PUNCH_LEFT', 2100, { id: 'act-x-2' }))).toBe(true);
+    expect(source.poll().punches).toEqual(['left']);
+  });
+
+  it('strikeIds 随 InputFrame 进入引擎，punchStart 事件与攻击快照携带 actionId', () => {
+    const router = new InputRouter('keyboard');
+    const cam = makeCamera();
+    router.register(cam.source);
+    router.setMode('camera');
+
+    expect(cam.source.ingestEvent(actionEvent('PUNCH_LEFT', 0, { id: 'act-a-1' }))).toBe(true);
+    expect(cam.source.ingestEvent(actionEvent('HOOK_RIGHT', 0, { id: 'act-a-2' }))).toBe(true);
+
+    const engine = new FightEngine({ difficulty: 'rookie' });
+    const result = engine.step({ player: router.poll(), opponent: EMPTY }, SIM_STEP_MS);
+    const start = result.events.find((event) => event.type === 'punchStart');
+    expect(start).toBeDefined();
+    // 同一帧直拳与勾拳同时到达时勾拳优先 → 携带右勾拳事件 ID
+    expect(start?.kind).toBe('hook');
+    expect(start?.hand).toBe('right');
+    expect(start?.actionId).toBe('act-a-2');
+    expect(engine.getSnapshot().player.attack?.actionId).toBe('act-a-2');
+  });
+
+  it('BoxerActor：带 strikeIds 的输入帧启动攻击后，AttackStarted / AttackState / 快照均携带 actionId', () => {
+    const actor = new BoxerActor({ id: 'player', name: '玩家' });
+    const started = actor.applyInput(
+      { punches: ['left'], hooks: [], dodge: null, guard: 'none', strikeIds: { left: 'act-b-1' } },
+      0,
+    );
+    expect(started?.actionId).toBe('act-b-1');
+    expect(actor.attack?.actionId).toBe('act-b-1');
+    expect(actor.snapshot(0).attack?.actionId).toBe('act-b-1');
+
+    // 键盘式输入（无 strikeIds）不携带 actionId
+    actor.cleanup();
+    actor.state = 'idle';
+    actor.attack = null;
+    const plain = actor.applyInput(
+      { punches: ['right'], hooks: [], dodge: null, guard: 'none' },
+      1000,
+    );
+    expect(plain?.actionId).toBeUndefined();
+    expect(actor.snapshot(1000).attack).not.toHaveProperty('actionId');
+  });
+
+  it('识别器为每次出拳生成唯一动作 ID（reset 后不复用）', () => {
+    const rec = new ActionRecognizer({}, FIXTURE_ASPECT);
+    let t = 0;
+    const ids: string[] = [];
+    const step = (opts: PoseOptions) => {
+      t += 1000 / 60;
+      const pose = buildPose(opts);
+      const events = rec.process(pose.landmarks, pose.worldLandmarks, t);
+      for (const ev of events ?? []) {
+        if (
+          ev.type === 'PUNCH_LEFT' ||
+          ev.type === 'PUNCH_RIGHT' ||
+          ev.type === 'HOOK_LEFT' ||
+          ev.type === 'HOOK_RIGHT'
+        ) {
+          ids.push(ev.id);
+        }
+      }
+    };
+    const runStraight = (side: 'left' | 'right') => {
+      for (let i = 0; i < 12; i += 1) step({});
+      for (let i = 1; i <= 10; i += 1) {
+        const k = i / 10;
+        step(side === 'left' ? { leftPunch: k } : { rightPunch: k });
+      }
+      for (let i = 0; i < 6; i += 1) step(side === 'left' ? { leftPunch: 1 } : { rightPunch: 1 });
+      for (let i = 1; i <= 10; i += 1) {
+        const k = 1 - i / 10;
+        step(side === 'left' ? { leftPunch: k } : { rightPunch: k });
+      }
+      for (let i = 0; i < 60; i += 1) step({});
+    };
+    runStraight('left');
+    const firstCount = ids.length;
+    expect(firstCount).toBeGreaterThanOrEqual(1);
+    rec.reset(false);
+    runStraight('left');
+    expect(ids.length).toBeGreaterThan(firstCount);
+    expect(new Set(ids).size).toBe(ids.length);
+    for (const id of ids) expect(id.length).toBeGreaterThan(0);
   });
 });

@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { PoseLandmarker } from '@mediapipe/tasks-vision';
 import { Badge } from '../components/Badge';
 import { Button } from '../components/Button';
 import { CameraErrorNotice } from '../components/CameraErrorNotice';
@@ -18,7 +17,7 @@ import { getModeDefinition } from '../game/modes/definitions';
 import { modeOpponentName } from '../game/modes/results';
 import { cn } from '../shared/cn';
 import { useAppStore } from '../store/appStore';
-import { disposePoseLandmarker, loadPoseLandmarker } from '../vision/poseLandmarker';
+import { disposePoseEngine, loadPoseEngine, type PoseEngine } from '../vision/poseEngine';
 import {
   clearCalibrationProfile,
   loadCalibrationProfile,
@@ -50,12 +49,12 @@ export function CameraSetupPage() {
   const cam = useCameraState();
   const [support, setSupport] = useState<CameraCapabilities | null>(null);
 
-  // 进入本页即预热本地动作识别模型（纯本站静态资源），开战时可以立刻运行识别
+  // 进入本页即预热本地动作推理引擎（Worker 优先；纯本站静态资源），开战时可以立刻运行识别
   const [modelState, setModelState] = useState<{
     status: ModelStatus;
     delegate: PoseDelegate | null;
-    landmarker: PoseLandmarker | null;
-  }>({ status: 'loading', delegate: null, landmarker: null });
+    engine: PoseEngine | null;
+  }>({ status: 'loading', delegate: null, engine: null });
   const [modelAttempt, setModelAttempt] = useState(0);
 
   // 站姿校准：真实推理循环 + 校准器采样，结果持久化到本机浏览器
@@ -75,16 +74,16 @@ export function CameraSetupPage() {
   useEffect(() => {
     let cancelled = false;
     setModelState((prev) =>
-      prev.status === 'ready' ? prev : { status: 'loading', delegate: null, landmarker: null },
+      prev.status === 'ready' ? prev : { status: 'loading', delegate: null, engine: null },
     );
-    loadPoseLandmarker()
+    loadPoseEngine()
       .then((loaded) => {
         if (cancelled) return;
-        setModelState({ status: 'ready', delegate: loaded.delegate, landmarker: loaded.landmarker });
+        setModelState({ status: 'ready', delegate: loaded.delegate, engine: loaded.engine });
       })
       .catch(() => {
         if (cancelled) return;
-        setModelState({ status: 'error', delegate: null, landmarker: null });
+        setModelState({ status: 'error', delegate: null, engine: null });
       });
     return () => {
       cancelled = true;
@@ -116,8 +115,8 @@ export function CameraSetupPage() {
     if (!calibActive) return;
     const video = calibVideoRef.current;
     const canvas = calibCanvasRef.current;
-    const landmarker = modelState.landmarker;
-    if (cam.status !== 'ready' || !cam.stream || !video || !canvas || !landmarker) return;
+    const engine = modelState.engine;
+    if (cam.status !== 'ready' || !cam.stream || !video || !canvas || !engine) return;
     const calibrator = calibratorRef.current ?? new StanceCalibrator();
     calibratorRef.current = calibrator;
     const waitStart = performance.now();
@@ -126,7 +125,7 @@ export function CameraSetupPage() {
     const overlay = new SkeletonOverlay(canvas, mirrorCamera);
     const loop = new VisionLoop({
       video,
-      landmarker,
+      engine,
       recognizer: null,
       overlay,
       callbacks: {
@@ -197,7 +196,7 @@ export function CameraSetupPage() {
     calibActive,
     cam.status,
     cam.stream,
-    modelState.landmarker,
+    modelState.engine,
     mirrorCamera,
     finishCalibration,
   ]);
@@ -265,8 +264,8 @@ export function CameraSetupPage() {
   };
 
   const reloadModel = () => {
-    disposePoseLandmarker();
-    setModelState({ status: 'loading', delegate: null, landmarker: null });
+    disposePoseEngine();
+    setModelState({ status: 'loading', delegate: null, engine: null });
     setModelAttempt((value) => value + 1);
   };
 

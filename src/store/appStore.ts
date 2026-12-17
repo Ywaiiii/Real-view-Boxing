@@ -12,6 +12,9 @@ import {
   type StorageLike,
 } from './persistence';
 
+/** 对战渲染视角：fp3d = Three.js 第一人称 3D（镜头模式默认），side2d = Phaser 2D 侧视 */
+export type FightView = 'fp3d' | 'side2d';
+
 export interface AppState {
   screen: Screen;
   difficulty: Difficulty;
@@ -22,10 +25,13 @@ export interface AppState {
   gameMode: GameModeId;
   /** 下一次进入对战时选择的输入方式（仅内存态，不持久化）；对局中仍可按键盘随时降级 */
   fightInputMode: InputMode;
+  /** 镜头模式对战的渲染视角（仅内存态，不持久化）；键盘模式始终使用 2D 侧视 */
+  fightView: FightView;
   navigate: (screen: Screen) => void;
   setDifficulty: (difficulty: Difficulty) => void;
   setGameMode: (mode: GameModeId) => void;
   setFightInputMode: (mode: InputMode) => void;
+  setFightView: (view: FightView) => void;
   updateSetting: <K extends keyof Settings>(key: K, value: Settings[K]) => void;
   addRecord: (record: FightRecord) => void;
   clearRecords: () => void;
@@ -48,6 +54,7 @@ export function createAppStore(deps: AppStoreDeps = {}) {
     lastResult: null,
     gameMode: 'classic',
     fightInputMode: 'keyboard',
+    fightView: 'fp3d',
 
     navigate: (screen) => set({ screen }),
 
@@ -56,6 +63,8 @@ export function createAppStore(deps: AppStoreDeps = {}) {
     setGameMode: (gameMode) => set({ gameMode }),
 
     setFightInputMode: (fightInputMode) => set({ fightInputMode }),
+
+    setFightView: (fightView) => set({ fightView }),
 
     updateSetting: (key, value) => {
       const current = get();
