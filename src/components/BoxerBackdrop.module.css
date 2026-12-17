@@ -1,0 +1,168 @@
+.scene {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+/* 出拳周期 2.8s：0–34% 对峙 → 40% 蓄力 → 48–54% 击中 → 64% 收拳 */
+.lunge,
+.leadArm {
+  animation: 2.8s cubic-bezier(0.3, 0.7, 0.3, 1) infinite;
+}
+
+.lunge {
+  animation-name: rbBdLunge;
+}
+
+.leadArm {
+  animation-name: rbBdLead;
+}
+
+.bob {
+  animation: rbBdBob 1.7s ease-in-out infinite;
+}
+
+.guard {
+  animation: rbBdGuard 2.8s ease-in-out infinite;
+}
+
+.streaks {
+  opacity: 0;
+  animation: rbBdStreak 2.8s linear infinite;
+}
+
+.impact {
+  opacity: 0;
+  animation: rbBdImpact 2.8s linear infinite;
+}
+
+.delay {
+  animation-delay: -1.4s;
+}
+
+.dust {
+  opacity: 0;
+  animation: rbBdDust 7s linear infinite;
+}
+
+.spot {
+  animation: rbBdSpot 5.6s ease-in-out infinite;
+}
+
+@keyframes rbBdBob {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(5px);
+  }
+}
+
+@keyframes rbBdLunge {
+  0%,
+  34%,
+  68%,
+  100% {
+    transform: translate(0, 0);
+  }
+  40% {
+    transform: translate(-10px, 2px);
+  }
+  48%,
+  54% {
+    transform: translate(20px, 4px);
+  }
+}
+
+@keyframes rbBdLead {
+  0%,
+  34%,
+  68%,
+  100% {
+    transform: translate(0, 0);
+  }
+  40% {
+    transform: translate(-14px, 6px);
+  }
+  48%,
+  54% {
+    transform: translate(78px, 18px);
+  }
+}
+
+@keyframes rbBdGuard {
+  0%,
+  40%,
+  64%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-5px);
+  }
+}
+
+@keyframes rbBdStreak {
+  0%,
+  41% {
+    opacity: 0;
+    transform: translateX(0);
+  }
+  46% {
+    opacity: 0.85;
+  }
+  55%,
+  100% {
+    opacity: 0;
+    transform: translateX(78px);
+  }
+}
+
+@keyframes rbBdImpact {
+  0%,
+  45% {
+    opacity: 0;
+  }
+  48% {
+    opacity: 1;
+  }
+  52% {
+    opacity: 0.8;
+  }
+  61%,
+  100% {
+    opacity: 0;
+  }
+}
+
+@keyframes rbBdSpot {
+  0%,
+  100% {
+    opacity: 0.55;
+  }
+  50% {
+    opacity: 0.85;
+  }
+}
+
+@keyframes rbBdDust {
+  0% {
+    opacity: 0;
+    transform: translateY(0);
+  }
+  18% {
+    opacity: 0.5;
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-76px);
+  }
+}

@@ -1,0 +1,74 @@
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45em;
+  border: 1px solid transparent;
+  border-radius: var(--radius-pill);
+  font-family: var(--font-condensed);
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.sm {
+  padding: 0.34rem 0.62rem;
+  font-size: 0.76rem;
+}
+
+.md {
+  padding: 0.46rem 0.8rem;
+  font-size: 0.88rem;
+}
+
+.red {
+  color: #ffd9d4;
+  background: var(--red-soft);
+  border-color: var(--red-line);
+}
+
+.amber {
+  color: var(--amber-hot);
+  background: var(--amber-soft);
+  border-color: var(--amber-line);
+}
+
+.bone {
+  color: var(--bone);
+  background: rgba(244, 238, 226, 0.08);
+  border-color: var(--line-strong);
+}
+
+.muted {
+  color: var(--bone-dim);
+  background: rgba(244, 238, 226, 0.04);
+  border-color: var(--line);
+}
+
+.green {
+  color: #b9f4d7;
+  background: var(--green-soft);
+  border-color: var(--green-line);
+}
+
+.outline {
+  color: var(--bone-soft);
+  background: transparent;
+  border-color: var(--line-strong);
+}
+
+.dark {
+  color: #1c1307;
+  background: var(--amber);
+  border-color: transparent;
+}
+
+.dot {
+  width: 0.48em;
+  height: 0.48em;
+  border-radius: 50%;
+  background: currentColor;
+  flex: none;
+  box-shadow: 0 0 8px currentColor;
+}

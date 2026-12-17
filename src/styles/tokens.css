@@ -1,0 +1,84 @@
+:root {
+  /* 字体：本地打包，不请求外部字体 CDN */
+  --font-display: 'Anton', 'Barlow Condensed', 'Arial Narrow', sans-serif;
+  --font-condensed: 'Barlow Condensed', 'Inter', 'Arial Narrow', sans-serif;
+  --font-body: 'Inter', -apple-system, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB',
+    'Microsoft YaHei', sans-serif;
+
+  /* 色彩：黑 · 石墨深灰 · 信号红 · 拉丝钢 */
+  --bg-0: #050506;
+  --bg-1: #0b0c0e;
+  --bg-2: #121316;
+  --bg-3: #1b1d21;
+  --panel: rgba(15, 16, 19, 0.82);
+  --panel-solid: #101114;
+  --panel-raised: rgba(27, 29, 34, 0.9);
+
+  --bone: #f4f2ed;
+  --bone-soft: #d3d1cb;
+  --bone-dim: #a3a19b;
+  --muted: #76777c;
+
+  --red: #e3262f;
+  --red-hot: #ff4b44;
+  --red-deep: #861318;
+  --red-soft: rgba(227, 38, 47, 0.14);
+  --red-line: rgba(227, 38, 47, 0.46);
+  --red-glow: rgba(227, 38, 47, 0.38);
+
+  /* 金属：拉丝钢层次，用于边框、铭牌、标题字 */
+  --steel-0: #17191d;
+  --steel-1: #2a2d33;
+  --steel-2: #555a63;
+  --steel-3: #9ba1ab;
+  --steel-4: #d6dae0;
+  --metal-edge: rgba(255, 255, 255, 0.14);
+  --metal-sheen: linear-gradient(180deg, #33373e 0%, #1c1e23 46%, #121316 100%);
+  --metal-text: linear-gradient(
+    180deg,
+    #ffffff 0%,
+    #d8dce2 30%,
+    #8e949e 48%,
+    #f2f4f7 54%,
+    #b9bec7 76%,
+    #eceef1 100%
+  );
+
+  /* 黄铜金：对手 / 胜利 / 提示强调，只做点睛 */
+  --amber: #d9a441;
+  --amber-hot: #f6cc78;
+  --amber-dim: #9c752b;
+  --amber-soft: rgba(217, 164, 65, 0.14);
+  --amber-line: rgba(217, 164, 65, 0.46);
+
+  --green: #4bd08c;
+  --green-soft: rgba(75, 208, 140, 0.14);
+  --green-line: rgba(75, 208, 140, 0.4);
+  --cyan: #86d7e8;
+
+  --line: rgba(244, 242, 237, 0.09);
+  --line-strong: rgba(244, 242, 237, 0.22);
+
+  --radius-xs: 3px;
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 16px;
+  --radius-pill: 999px;
+
+  --shadow-card: 0 28px 70px -34px rgba(0, 0, 0, 0.92);
+  --shadow-red: 0 14px 34px -16px rgba(227, 38, 47, 0.62);
+
+  --content-max: 1240px;
+  --gutter: clamp(18px, 4vw, 48px);
+  --topbar-h: 72px;
+
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --speed-fast: 140ms;
+  --speed-med: 260ms;
+
+  --z-bg: 0;
+  --z-content: 10;
+  --z-topbar: 30;
+  --z-overlay: 60;
+  --z-modal: 80;
+}

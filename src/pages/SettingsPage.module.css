@@ -1,0 +1,221 @@
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  max-width: 920px;
+  margin: 0 auto;
+  width: 100%;
+}
+
+.head {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 4px;
+}
+
+.title {
+  font-size: clamp(1.8rem, 3vw, 2.35rem);
+  font-weight: 900;
+  line-height: 1.15;
+  letter-spacing: -0.015em;
+  color: var(--bone);
+}
+
+.subtitle {
+  max-width: 680px;
+  font-size: 0.94rem;
+  line-height: 1.75;
+  color: var(--bone-dim);
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 20px 24px 22px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background:
+    linear-gradient(180deg, rgba(244, 238, 226, 0.04), rgba(244, 238, 226, 0.012)),
+    rgba(13, 11, 17, 0.78);
+  box-shadow: var(--shadow-card);
+}
+
+.cardHead {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 14px;
+}
+
+.cardTitle {
+  margin-top: 4px;
+  font-size: 1.15rem;
+  font-weight: 800;
+  color: var(--bone);
+}
+
+.cardNote {
+  font-size: 0.865rem;
+  line-height: 1.7;
+  color: var(--bone-dim);
+}
+
+.rows {
+  display: flex;
+  flex-direction: column;
+}
+
+.rows > * + * {
+  border-top: 1px solid var(--line);
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.diffPreview {
+  font-size: 0.86rem;
+  line-height: 1.65;
+  color: var(--bone-dim);
+}
+
+.diffPreviewLabel {
+  color: var(--bone-soft);
+  font-weight: 600;
+}
+
+.bucketGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.bucket {
+  display: grid;
+  grid-template-columns: auto auto 1fr;
+  align-items: center;
+  gap: 6px 8px;
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: rgba(7, 6, 10, 0.4);
+}
+
+.bucket > :first-child {
+  grid-column: 1 / -1;
+  justify-self: start;
+  margin-bottom: 4px;
+}
+
+.bucketCount {
+  font-family: var(--font-display);
+  font-size: 1.9rem;
+  line-height: 1;
+  color: var(--bone);
+  font-variant-numeric: tabular-nums;
+}
+
+.bucketUnit {
+  font-size: 0.78rem;
+  color: var(--bone-dim);
+  align-self: end;
+  padding-bottom: 3px;
+}
+
+.bucket p {
+  grid-column: 1 / -1;
+  font-size: 0.8rem;
+  line-height: 1.6;
+  color: var(--bone-dim);
+}
+
+.dangerRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px 20px;
+  margin-top: 4px;
+  padding: 16px 18px;
+  border: 1px solid var(--red-line);
+  border-left-width: 3px;
+  border-radius: 8px;
+  background:
+    linear-gradient(180deg, rgba(229, 50, 45, 0.1), rgba(229, 50, 45, 0.03)),
+    rgba(14, 10, 12, 0.7);
+}
+
+.dangerInfo {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+  flex: 1 1 320px;
+}
+
+.dangerTitle {
+  font-size: 0.98rem;
+  font-weight: 700;
+  color: var(--bone);
+}
+
+.dangerInfo p {
+  font-size: 0.84rem;
+  line-height: 1.6;
+  color: var(--bone-dim);
+}
+
+.clearedNote {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-top: 4px;
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: #a9f2cf;
+}
+
+.footActions {
+  display: flex;
+  justify-content: flex-start;
+  padding-top: 2px;
+}
+
+.modalText {
+  font-size: 0.92rem;
+  line-height: 1.75;
+  color: var(--bone-soft);
+}
+
+.modalText strong {
+  color: var(--amber-hot);
+  font-weight: 700;
+}
+
+.modalHint {
+  margin-top: 10px;
+  padding: 10px 12px;
+  border-radius: 6px;
+  background: rgba(244, 238, 226, 0.04);
+  font-size: 0.84rem;
+  line-height: 1.65;
+  color: var(--bone-dim);
+}
+
+@media (max-width: 720px) {
+  .card {
+    padding: 16px 16px 18px;
+  }
+  .cardHead {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+  .bucketGrid {
+    grid-template-columns: 1fr;
+  }
+}

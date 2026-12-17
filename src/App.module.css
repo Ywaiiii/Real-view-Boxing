@@ -1,0 +1,4 @@
+/* 入场过渡：使用 backwards 填充，动画结束后不保留 transform（页面内弹窗使用 portal，不受影响） */
+.screen {
+  animation: rb-screen-in 380ms var(--ease-out) backwards;
+}

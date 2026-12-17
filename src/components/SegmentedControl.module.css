@@ -1,0 +1,58 @@
+.group {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 4px;
+  background: rgba(244, 238, 226, 0.05);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+
+.option {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 1px;
+  min-width: 98px;
+  padding: 8px 16px;
+  border-radius: 4px;
+  text-align: left;
+  color: var(--bone-dim);
+  transition:
+    background var(--speed-fast),
+    color var(--speed-fast),
+    box-shadow var(--speed-fast);
+}
+
+.option:hover {
+  color: var(--bone);
+  background: rgba(244, 238, 226, 0.06);
+}
+
+.optLabel {
+  font-family: var(--font-condensed);
+  font-size: 0.98rem;
+  font-weight: 700;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  line-height: 1.25;
+}
+
+.optHint {
+  font-family: var(--font-body);
+  font-size: 0.7rem;
+  letter-spacing: 0.04em;
+  opacity: 0.75;
+  white-space: nowrap;
+}
+
+.active {
+  background: linear-gradient(135deg, var(--red-hot), var(--red) 70%);
+  color: #fff;
+  box-shadow: 0 8px 20px -10px var(--red-glow);
+}
+
+.active:hover {
+  background: linear-gradient(135deg, var(--red-hot), var(--red) 70%);
+  color: #fff;
+}

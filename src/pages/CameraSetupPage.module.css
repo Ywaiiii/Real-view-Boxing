@@ -1,0 +1,493 @@
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+}
+
+.head {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-width: 760px;
+}
+
+.title {
+  font-size: clamp(1.8rem, 3vw, 2.35rem);
+  font-weight: 900;
+  line-height: 1.15;
+  letter-spacing: -0.015em;
+  color: var(--bone);
+}
+
+.subtitle {
+  font-size: 0.95rem;
+  line-height: 1.75;
+  color: var(--bone-dim);
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
+  gap: 20px;
+  align-items: start;
+}
+
+/* -------- 左侧：预览与控制 -------- */
+
+.stage {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 20px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-md);
+  background:
+    linear-gradient(180deg, rgba(244, 238, 226, 0.045), rgba(244, 238, 226, 0.015)),
+    rgba(12, 10, 16, 0.9);
+  box-shadow: var(--shadow-card);
+}
+
+.stageHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+}
+
+.stageStatus {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.modelChip {
+  padding: 4px 9px;
+  font-size: 0.76rem;
+}
+
+.stageTitle {
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: var(--bone);
+}
+
+.status {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-pill);
+  font-family: var(--font-condensed);
+  font-size: 0.84rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  background: rgba(244, 238, 226, 0.04);
+  color: var(--bone-dim);
+}
+
+.status i {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: currentColor;
+  flex: none;
+}
+
+.statusReady {
+  color: #a9f2cf;
+  border-color: var(--green-line);
+  background: var(--green-soft);
+}
+
+.statusReady i {
+  box-shadow: 0 0 10px var(--green);
+}
+
+.statusStarting {
+  color: var(--amber-hot);
+  border-color: var(--amber-line);
+  background: var(--amber-soft);
+}
+
+.statusStarting i {
+  animation: rb-pulse 900ms ease-in-out infinite;
+}
+
+.statusError {
+  color: #ffc2ba;
+  border-color: var(--red-line);
+  background: var(--red-soft);
+}
+
+.liveOverlay {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  padding: 20px 22px;
+  pointer-events: none;
+}
+
+.mirrorNote {
+  padding: 4px 9px;
+  border-radius: var(--radius-pill);
+  background: rgba(7, 6, 10, 0.62);
+  border: 1px solid rgba(244, 238, 226, 0.2);
+  font-size: 0.74rem;
+  color: var(--bone-soft);
+  backdrop-filter: blur(4px);
+}
+
+/* -------- 站姿校准 -------- */
+
+.calibBox {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: rgba(13, 11, 17, 0.6);
+}
+
+.calibHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px 12px;
+}
+
+.calibTitle {
+  font-size: 0.95rem;
+  font-weight: 700;
+  color: var(--bone);
+}
+
+.calibDesc {
+  margin-top: 4px;
+  max-width: 52ch;
+  font-size: 0.82rem;
+  line-height: 1.65;
+  color: var(--bone-dim);
+}
+
+.calibProgressWrap {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.calibBar {
+  display: block;
+  height: 8px;
+  border-radius: 999px;
+  border: 1px solid var(--line-strong);
+  background: rgba(6, 7, 9, 0.86);
+  overflow: hidden;
+}
+
+.calibBar i {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #d9a441, #f6cc78);
+  transition: width 110ms linear;
+}
+
+.calibHint {
+  font-size: 0.8rem;
+  line-height: 1.6;
+  color: var(--bone-dim);
+}
+
+.calibHintError {
+  font-size: 0.8rem;
+  line-height: 1.6;
+  color: #ffc2ba;
+}
+
+.calibActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.calibNote {
+  font-size: 0.76rem;
+  color: var(--bone-dim);
+}
+
+.calibSkeleton {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.calibOverlay {
+  position: absolute;
+  left: 50%;
+  bottom: 14px;
+  transform: translateX(-50%);
+  z-index: 4;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  width: max-content;
+  max-width: calc(100% - 28px);
+  padding: 10px 16px;
+  border-radius: 10px;
+  border: 1px solid var(--amber-line);
+  background: rgba(7, 6, 10, 0.86);
+  text-align: center;
+  pointer-events: none;
+  backdrop-filter: blur(4px);
+}
+
+.calibOverlayTitle {
+  font-family: var(--font-condensed);
+  font-size: 0.82rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  color: var(--amber-hot);
+}
+
+.calibOverlayHint {
+  font-size: 0.8rem;
+  line-height: 1.5;
+  color: var(--bone-soft);
+}
+
+.calibOverlayBar {
+  display: block;
+  width: 200px;
+  max-width: 60vw;
+  height: 6px;
+  border-radius: 999px;
+  background: rgba(244, 238, 226, 0.14);
+  overflow: hidden;
+}
+
+.calibOverlayBar i {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--amber), var(--amber-hot));
+  transition: width 100ms linear;
+}
+
+.deviceRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 10px;
+}
+
+.selectWrap {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  flex: 1 1 240px;
+  min-width: 0;
+}
+
+.selectWrap span {
+  font-family: var(--font-condensed);
+  font-size: 0.78rem;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  color: var(--bone-dim);
+}
+
+.selectWrap select {
+  width: 100%;
+  height: 40px;
+  padding: 0 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: 4px;
+  background: #14161a;
+  color: var(--bone);
+  font-size: 0.9rem;
+  cursor: pointer;
+}
+
+.selectWrap select:hover:not(:disabled) {
+  border-color: rgba(244, 238, 226, 0.4);
+}
+
+.selectWrap select:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.primaryActions {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.stageFootNote {
+  font-size: 0.8rem;
+  line-height: 1.65;
+  color: var(--bone-dim);
+}
+
+/* -------- 右侧：提示与说明 -------- */
+
+.side {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.card {
+  padding: 18px 20px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: rgba(13, 11, 17, 0.72);
+}
+
+.cardHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.cardTitle {
+  margin-top: 3px;
+  font-size: 1.08rem;
+  font-weight: 800;
+  color: var(--bone);
+}
+
+.tipList {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.tip {
+  display: grid;
+  grid-template-columns: 30px minmax(0, 1fr);
+  gap: 10px;
+  align-items: start;
+}
+
+.tipNo {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 6px;
+  border: 1px solid var(--line-strong);
+  font-family: var(--font-condensed);
+  font-size: 0.86rem;
+  font-weight: 700;
+  color: var(--amber);
+}
+
+.tipTitle {
+  font-size: 0.94rem;
+  font-weight: 700;
+  color: var(--bone);
+}
+
+.tipDesc {
+  margin-top: 2px;
+  font-size: 0.84rem;
+  line-height: 1.65;
+  color: var(--bone-dim);
+}
+
+.noteList {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+
+.noteList li {
+  position: relative;
+  padding-left: 16px;
+  font-size: 0.86rem;
+  line-height: 1.7;
+  color: var(--bone-dim);
+}
+
+.noteList li::before {
+  content: '';
+  position: absolute;
+  left: 1px;
+  top: 0.66em;
+  width: 6px;
+  height: 6px;
+  background: var(--red);
+  transform: rotate(45deg);
+}
+
+.noteList strong {
+  color: var(--bone-soft);
+  font-weight: 600;
+}
+
+.summary {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.summaryRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 9px 0;
+  border-top: 1px solid var(--line);
+  font-size: 0.86rem;
+}
+
+.summaryRow:first-of-type {
+  border-top: none;
+  padding-top: 0;
+}
+
+.summaryKey {
+  font-family: var(--font-condensed);
+  font-size: 0.78rem;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  color: var(--bone-dim);
+}
+
+.summaryVal {
+  color: var(--bone);
+  font-weight: 600;
+  text-align: right;
+}
+
+.summaryVal small {
+  display: block;
+  font-family: var(--font-condensed);
+  font-size: 0.74rem;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  color: var(--amber);
+}
+
+@media (max-width: 980px) {
+  .grid {
+    grid-template-columns: 1fr;
+  }
+}

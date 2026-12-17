@@ -1,0 +1,356 @@
+.tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 4px;
+  background: rgba(244, 238, 226, 0.045);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  width: fit-content;
+  max-width: 100%;
+}
+
+.tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  padding: 10px 16px;
+  border-radius: 4px;
+  font-family: var(--font-condensed);
+  font-size: 1rem;
+  font-weight: 700;
+  letter-spacing: 0.09em;
+  color: var(--bone-dim);
+  transition:
+    background var(--speed-fast),
+    color var(--speed-fast);
+}
+
+.tab svg {
+  width: 18px;
+  height: 18px;
+}
+
+.tab:hover {
+  color: var(--bone);
+  background: rgba(244, 238, 226, 0.06);
+}
+
+.tabActive {
+  background: rgba(244, 238, 226, 0.1);
+  color: var(--bone);
+  box-shadow: inset 0 0 0 1px var(--line-strong);
+}
+
+.tabCamera.tabActive {
+  color: var(--amber-hot);
+  box-shadow: inset 0 0 0 1px var(--amber-line);
+}
+
+.tabKeyboard.tabActive {
+  color: #ffd9d4;
+  box-shadow: inset 0 0 0 1px var(--red-line);
+}
+
+.tabCount {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 1.7em;
+  padding: 1px 6px;
+  border-radius: var(--radius-pill);
+  background: rgba(0, 0, 0, 0.35);
+  font-family: var(--font-body);
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0;
+}
+
+.notice {
+  margin-top: 16px;
+  padding: 12px 14px;
+  border-left: 3px solid var(--line-strong);
+  background: rgba(244, 238, 226, 0.035);
+  color: var(--bone-dim);
+  font-size: 0.86rem;
+  line-height: 1.6;
+  border-radius: 0 6px 6px 0;
+}
+
+.notice strong {
+  color: var(--bone-soft);
+}
+
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 14px;
+}
+
+.filterChip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px 5px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-pill);
+  background: rgba(244, 238, 226, 0.03);
+  font-family: var(--font-condensed);
+  font-size: 0.82rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: var(--bone-dim);
+  cursor: pointer;
+  transition:
+    border-color var(--speed-fast),
+    background var(--speed-fast),
+    color var(--speed-fast);
+}
+
+.filterChip span {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 1.6em;
+  padding: 1px 5px;
+  border-radius: var(--radius-pill);
+  background: rgba(0, 0, 0, 0.35);
+  font-family: var(--font-body);
+  font-size: 0.68rem;
+  font-weight: 600;
+  letter-spacing: 0;
+  color: var(--bone-dim);
+}
+
+.filterChip:hover {
+  color: var(--bone);
+  border-color: var(--line-strong);
+  background: rgba(244, 238, 226, 0.06);
+}
+
+.filterChipActive,
+.filterChipActive:hover {
+  color: #ffe2a4;
+  border-color: var(--amber-line);
+  background: var(--amber-soft);
+}
+
+.filterChipActive span {
+  color: #ffe2a4;
+  background: rgba(217, 164, 65, 0.22);
+}
+
+.filterEmpty {
+  margin-top: 18px;
+  padding: 26px 20px;
+  border: 1px dashed var(--line-strong);
+  border-radius: var(--radius-md);
+  background: rgba(244, 238, 226, 0.02);
+  text-align: center;
+  font-size: 0.88rem;
+  color: var(--bone-dim);
+}
+
+.modeName {
+  font-weight: 700;
+  color: var(--bone);
+}
+
+.diffText {
+  color: var(--bone-dim);
+}
+
+.empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 10px;
+  padding: 46px 20px 38px;
+  margin-top: 18px;
+  border: 1px dashed var(--line-strong);
+  border-radius: var(--radius-md);
+  background: rgba(244, 238, 226, 0.02);
+  color: var(--bone-dim);
+}
+
+.empty svg {
+  width: 40px;
+  height: 40px;
+  color: var(--bone-dim);
+  opacity: 0.8;
+  margin-bottom: 4px;
+}
+
+.empty h3 {
+  font-size: 1.08rem;
+  font-weight: 700;
+  color: var(--bone);
+}
+
+.empty p {
+  max-width: 520px;
+  font-size: 0.9rem;
+  line-height: 1.7;
+}
+
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 18px;
+}
+
+.row {
+  display: grid;
+  grid-template-columns: 44px 112px 96px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 16px;
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: linear-gradient(180deg, rgba(244, 238, 226, 0.045), rgba(244, 238, 226, 0.02));
+}
+
+.row:first-child {
+  border-color: var(--amber-line);
+  background: linear-gradient(180deg, rgba(242, 179, 61, 0.1), rgba(244, 238, 226, 0.02));
+}
+
+.rank {
+  font-family: var(--font-display);
+  font-size: 1.7rem;
+  line-height: 1;
+  color: var(--bone-dim);
+  text-align: center;
+}
+
+.row:first-child .rank {
+  color: var(--amber);
+}
+
+.outcome {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  align-items: flex-start;
+}
+
+.outcomeLabel {
+  font-size: 0.98rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+}
+
+.win {
+  color: #8ff0c2;
+}
+
+.lose {
+  color: #ff9d92;
+}
+
+.draw {
+  color: var(--amber-hot);
+}
+
+.outcomeReason {
+  font-size: 0.74rem;
+  color: var(--bone-dim);
+}
+
+.scoreBlock {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.scoreValue {
+  font-family: var(--font-display);
+  font-size: 1.7rem;
+  line-height: 1;
+  color: var(--bone);
+  font-variant-numeric: tabular-nums;
+}
+
+.scoreLabel {
+  font-family: var(--font-condensed);
+  font-size: 0.68rem;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--bone-dim);
+}
+
+.details {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+}
+
+.diffLine {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.82rem;
+  color: var(--bone-soft);
+}
+
+.diffEn {
+  font-family: var(--font-condensed);
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  color: var(--bone-dim);
+  font-size: 0.76rem;
+}
+
+.statLine {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  font-size: 0.8rem;
+  color: var(--bone-dim);
+}
+
+.statLine b {
+  color: var(--bone-soft);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.date {
+  font-size: 0.76rem;
+  color: var(--muted);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 760px) {
+  .row {
+    grid-template-columns: 36px 1fr auto;
+    grid-template-areas:
+      'rank outcome score'
+      'rank details details'
+      'rank date date';
+    row-gap: 8px;
+  }
+  .rank {
+    grid-area: rank;
+    font-size: 1.4rem;
+  }
+  .outcome {
+    grid-area: outcome;
+  }
+  .scoreBlock {
+    grid-area: score;
+    align-items: flex-end;
+  }
+  .details {
+    grid-area: details;
+  }
+  .date {
+    grid-area: date;
+  }
+}

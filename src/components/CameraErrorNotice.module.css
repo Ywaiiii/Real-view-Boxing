@@ -1,0 +1,83 @@
+.panel {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 18px;
+  border: 1px solid var(--red-line);
+  border-left-width: 3px;
+  border-radius: 10px;
+  background:
+    linear-gradient(180deg, rgba(229, 50, 45, 0.14), rgba(229, 50, 45, 0.04)),
+    rgba(14, 10, 12, 0.9);
+  animation: rb-fade-up 240ms var(--ease-out) both;
+}
+
+.top {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--red-soft);
+  color: var(--red-hot);
+}
+
+.icon svg {
+  width: 19px;
+  height: 19px;
+}
+
+.title {
+  font-size: 1.06rem;
+  font-weight: 800;
+  color: var(--bone);
+}
+
+.detail {
+  font-size: 0.9rem;
+  line-height: 1.7;
+  color: var(--bone-soft);
+}
+
+.suggestions {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 12px;
+  border-radius: 6px;
+  background: rgba(7, 6, 10, 0.45);
+}
+
+.suggestions li {
+  position: relative;
+  padding-left: 16px;
+  font-size: 0.85rem;
+  line-height: 1.65;
+  color: var(--bone-dim);
+}
+
+.suggestions li::before {
+  content: '';
+  position: absolute;
+  left: 2px;
+  top: 0.62em;
+  width: 5px;
+  height: 5px;
+  background: var(--amber);
+  transform: rotate(45deg);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 4px;
+}

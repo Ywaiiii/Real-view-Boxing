@@ -1,0 +1,125 @@
+.topbar {
+  position: sticky;
+  top: 0;
+  z-index: var(--z-topbar);
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  min-height: var(--topbar-h);
+  padding: 12px var(--gutter);
+  background: linear-gradient(180deg, rgba(5, 5, 6, 0.94), rgba(5, 5, 6, 0.62));
+  border-bottom: 1px solid var(--line);
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.04) inset;
+  backdrop-filter: blur(12px);
+}
+
+.left {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  min-width: 0;
+}
+
+.back {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 11px 7px 8px;
+  border: 1px solid var(--line-strong);
+  border-radius: 4px;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.06), rgba(255, 255, 255, 0.02));
+  font-family: var(--font-condensed);
+  font-size: 0.92rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  color: var(--bone-soft);
+  transition:
+    background var(--speed-fast),
+    border-color var(--speed-fast),
+    color var(--speed-fast),
+    transform 90ms ease,
+    box-shadow var(--speed-fast);
+  flex: none;
+}
+
+.back:hover {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.12), rgba(255, 255, 255, 0.04));
+  border-color: rgba(255, 255, 255, 0.4);
+  color: var(--bone);
+  box-shadow: 0 6px 16px -10px rgba(0, 0, 0, 0.9);
+}
+
+.back:active {
+  transform: translateY(1px) scale(0.98);
+  box-shadow: none;
+}
+
+.back svg {
+  width: 16px;
+  height: 16px;
+}
+
+.wordmark {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.28em;
+  font-family: var(--font-display);
+  font-size: 1.18rem;
+  letter-spacing: 0.05em;
+  line-height: 1;
+  white-space: nowrap;
+  flex: none;
+}
+
+.wordmarkAccent {
+  color: var(--red);
+}
+
+.divider {
+  width: 1px;
+  height: 28px;
+  background: var(--line-strong);
+  flex: none;
+}
+
+.titles {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.eyebrow {
+  font-family: var(--font-condensed);
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.24em;
+  text-transform: uppercase;
+  color: var(--amber);
+  line-height: 1.2;
+}
+
+.title {
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: var(--bone);
+  line-height: 1.25;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.right {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: none;
+}
+
+@media (max-width: 720px) {
+  .divider,
+  .wordmark {
+    display: none;
+  }
+}

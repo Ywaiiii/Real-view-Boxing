@@ -1,0 +1,295 @@
+.root {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #050506;
+  overflow: hidden;
+  animation: rb-screen-fade 320ms ease-out backwards;
+}
+
+.frame {
+  position: relative;
+  width: min(100vw, calc(100vh * 16 / 9));
+  height: min(100vh, calc(100vw * 9 / 16));
+  background: #050506;
+  overflow: hidden;
+  transform-origin: center center;
+  box-shadow: 0 0 90px rgba(0, 0, 0, 0.85);
+}
+
+/* HTML 层震屏：与 Phaser 相机震动叠加，让 HUD 与画中画一起轻颤 */
+.frameShake {
+  animation: rb-frame-shake 220ms linear both;
+}
+
+.frameShakeHeavy {
+  animation: rb-frame-shake-heavy 380ms linear both;
+}
+
+@keyframes rb-frame-shake {
+  0% {
+    transform: translate(0, 0);
+  }
+  15% {
+    transform: translate(-4px, 2px);
+  }
+  32% {
+    transform: translate(3px, -2px);
+  }
+  50% {
+    transform: translate(-2px, -1px) rotate(-0.15deg);
+  }
+  68% {
+    transform: translate(2px, 1px) rotate(0.1deg);
+  }
+  84% {
+    transform: translate(-1px, 1px);
+  }
+  100% {
+    transform: translate(0, 0);
+  }
+}
+
+@keyframes rb-frame-shake-heavy {
+  0% {
+    transform: translate(0, 0) rotate(0deg);
+  }
+  12% {
+    transform: translate(-9px, 5px) rotate(-0.45deg) scale(1.012);
+  }
+  28% {
+    transform: translate(8px, -6px) rotate(0.4deg) scale(1.012);
+  }
+  44% {
+    transform: translate(-6px, -3px) rotate(-0.28deg) scale(1.008);
+  }
+  60% {
+    transform: translate(5px, 3px) rotate(0.2deg) scale(1.006);
+  }
+  78% {
+    transform: translate(-2px, 2px) rotate(-0.08deg);
+  }
+  100% {
+    transform: translate(0, 0) rotate(0deg) scale(1);
+  }
+}
+
+.canvasHost {
+  position: absolute;
+  inset: 0;
+}
+
+.canvasHost canvas {
+  display: block;
+}
+
+.loading {
+  position: absolute;
+  inset: 0;
+  z-index: 6;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background: radial-gradient(70% 60% at 50% 45%, rgba(26, 28, 32, 0.78), rgba(5, 5, 6, 0.95));
+  font-family: var(--font-condensed);
+  font-size: 1rem;
+  font-weight: 600;
+  letter-spacing: 0.16em;
+  color: var(--bone-dim);
+  pointer-events: none;
+  text-align: center;
+}
+
+.pip {
+  position: absolute;
+  left: 18px;
+  bottom: 18px;
+  z-index: 8;
+  width: 168px;
+  pointer-events: none;
+}
+
+.pipCamera {
+  width: 216px;
+}
+
+.pipSkeleton {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.pipTag {
+  position: absolute;
+  left: 8px;
+  top: 8px;
+  z-index: 3;
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 7px;
+  border-radius: var(--radius-pill);
+  border: 1px solid rgba(134, 232, 255, 0.4);
+  background: rgba(5, 5, 6, 0.78);
+  font-family: var(--font-condensed);
+  font-size: 0.64rem;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  color: #a8ecff;
+  white-space: nowrap;
+}
+
+.cameraAlert {
+  position: absolute;
+  left: 50%;
+  top: 122px;
+  transform: translateX(-50%);
+  z-index: 9;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  max-width: min(560px, calc(100% - 32px));
+  padding: 10px 14px;
+  border: 1px solid var(--amber-line);
+  border-radius: 8px;
+  background: rgba(24, 17, 7, 0.94);
+  box-shadow:
+    0 18px 44px -20px rgba(0, 0, 0, 0.95),
+    inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  backdrop-filter: blur(6px);
+}
+
+.cameraAlertBody {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.cameraAlertBody strong {
+  font-family: var(--font-condensed);
+  font-size: 0.86rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: #ffd166;
+}
+
+.cameraAlertBody span {
+  font-size: 0.78rem;
+  line-height: 1.45;
+  color: var(--bone-soft);
+}
+
+.cameraAlertBtn {
+  pointer-events: auto;
+  flex: none;
+  padding: 6px 12px;
+  border: 1px solid var(--amber-line);
+  border-radius: 4px;
+  background: rgba(217, 164, 65, 0.18);
+  color: #ffd166;
+  font-family: var(--font-condensed);
+  font-size: 0.8rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  cursor: pointer;
+  transition:
+    background var(--speed-fast),
+    border-color var(--speed-fast),
+    transform 90ms ease;
+}
+
+.cameraAlertBtn:hover {
+  background: rgba(217, 164, 65, 0.3);
+  border-color: rgba(217, 164, 65, 0.75);
+}
+
+.cameraAlertBtn:active {
+  transform: translateY(1px) scale(0.97);
+}
+
+.recognizeToast {
+  position: absolute;
+  left: 50%;
+  top: 122px;
+  transform: translateX(-50%);
+  z-index: 10;
+  max-width: calc(100% - 32px);
+}
+
+.recognizeToastBelow {
+  top: 188px;
+}
+
+.visionGuide {
+  position: absolute;
+  left: 50%;
+  top: 122px;
+  transform: translateX(-50%);
+  z-index: 9;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  max-width: min(520px, calc(100% - 32px));
+  padding: 8px 14px;
+  border: 1px solid var(--amber-line);
+  border-radius: 8px;
+  background: rgba(24, 17, 7, 0.9);
+  box-shadow:
+    0 18px 44px -20px rgba(0, 0, 0, 0.95),
+    inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  text-align: center;
+  pointer-events: none;
+  backdrop-filter: blur(6px);
+}
+
+.visionGuide strong {
+  font-family: var(--font-condensed);
+  font-size: 0.84rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  color: #ffd166;
+}
+
+.visionGuide span {
+  font-size: 0.78rem;
+  line-height: 1.45;
+  color: var(--bone-soft);
+}
+
+@media (max-width: 900px) {
+  .pip {
+    width: 124px;
+    left: 10px;
+    bottom: 10px;
+  }
+  .pipCamera {
+    width: 148px;
+  }
+  .cameraAlert {
+    top: 96px;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 8px;
+  }
+  .recognizeToast {
+    top: 104px;
+  }
+  .recognizeToastBelow {
+    top: 168px;
+  }
+  .visionGuide {
+    top: 104px;
+    padding: 6px 10px;
+  }
+  .visionGuide span {
+    font-size: 0.7rem;
+  }
+}

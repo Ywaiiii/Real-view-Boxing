@@ -1,0 +1,83 @@
+.shell {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+  min-height: 100dvh;
+  overflow-x: clip;
+  background:
+    radial-gradient(110% 70% at 50% -16%, #191b1f 0%, #0c0d10 46%, var(--bg-0) 100%);
+}
+
+.backdrop {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.glowRed {
+  position: absolute;
+  top: -320px;
+  right: -220px;
+  width: 820px;
+  height: 820px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(227, 38, 47, 0.22) 0%, rgba(227, 38, 47, 0) 62%);
+  filter: blur(24px);
+}
+
+.glowAmber {
+  position: absolute;
+  bottom: -420px;
+  left: -260px;
+  width: 780px;
+  height: 780px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(155, 161, 171, 0.13) 0%, rgba(155, 161, 171, 0) 64%);
+  filter: blur(24px);
+}
+
+/* 拉丝钢斜纹：低对比度的金属划痕，替代原先的彩色光带 */
+.ropes {
+  position: absolute;
+  inset: 0;
+  background:
+    repeating-linear-gradient(
+      112deg,
+      transparent 0 96px,
+      rgba(255, 255, 255, 0.028) 96px 97px,
+      transparent 97px 130px,
+      rgba(227, 38, 47, 0.05) 130px 132px,
+      transparent 132px 210px
+    );
+  mask-image: linear-gradient(to bottom, transparent 0%, #000 24%, #000 68%, transparent 100%);
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0%, #000 24%, #000 68%, transparent 100%);
+}
+
+.grain {
+  position: absolute;
+  inset: 0;
+  background-image: radial-gradient(rgba(244, 242, 237, 0.07) 0.6px, transparent 0.7px);
+  background-size: 4px 4px;
+  opacity: 0.2;
+  mix-blend-mode: overlay;
+}
+
+.content {
+  position: relative;
+  z-index: var(--z-content);
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-width: var(--content-max);
+  margin: 0 auto;
+  padding: clamp(20px, 3vw, 34px) var(--gutter) clamp(28px, 4vw, 48px);
+}
+
+.contentFlush {
+  max-width: none;
+  padding: 0;
+}
