@@ -142,23 +142,47 @@ describe('GloveTracker 拳套实时跟手（A 系统）', () => {
     expect(Math.max(...speeds)).toBeLessThan(0.55);
   });
 
-  it('可见度不足 / 无人体时对应侧立即停止追踪（不保持旧位置冒充追踪），恢复后重新跟随', () => {
+  it('可见度不足 / 无人体：lostAfterMs 宽限期内保留最后位姿并停止外推（不把拳套打回守备位），超过宽限期才判定追踪丢失，恢复后重新跟随', () => {
     const tracker = new GloveTracker();
     let t = drive(tracker, 100, 10, {});
     expect(tracker.left.tracking).toBe(true);
     expect(tracker.right.tracking).toBe(true);
+    const lastX = tracker.left.x;
 
-    t = drive(tracker, t + 1, 1, { visibility: { leftWrist: 0.1 } });
-    expect(tracker.left.tracking).toBe(false);
+    // 单帧左手腕低可见度：本帧未看到（visible=false），但宽限期内保持追踪与最后位置，速度清零
+    t = drive(tracker, t, 1, { visibility: { leftWrist: 0.1 } });
     expect(tracker.left.visible).toBe(false);
+    expect(tracker.left.tracking).toBe(true);
+    expect(tracker.left.x).toBe(lastX);
+    expect(tracker.left.vx).toBe(0);
+    expect(tracker.left.vDepth).toBe(0);
+    expect(tracker.left.onsetAt).toBeNull();
+    expect(tracker.right.visible).toBe(true);
     expect(tracker.right.tracking).toBe(true);
 
-    tracker.update(null, null, t, FIXTURE_ASPECT);
-    t += FRAME_MS;
+    // 下一帧恢复可见：继续跟随并回到守备位
+    t = drive(tracker, t, 20, {});
+    expect(tracker.left.visible).toBe(true);
+    expect(tracker.left.tracking).toBe(true);
+    expect(tracker.left.x).toBeCloseTo(0.362, 1);
+
+    // 连续无人体：lostAfterMs 宽限期内仍保留，超过后才两侧都判定追踪丢失
+    const lostStart = t;
+    tracker.update(null, null, lostStart, FIXTURE_ASPECT);
+    expect(tracker.left.tracking).toBe(true);
+    expect(tracker.left.visible).toBe(false);
+    expect(tracker.right.tracking).toBe(true);
+    for (let ms = 50; ms <= 200; ms += 50) {
+      tracker.update(null, null, lostStart + ms, FIXTURE_ASPECT);
+      expect(tracker.left.tracking).toBe(true);
+      expect(tracker.right.tracking).toBe(true);
+    }
+    tracker.update(null, null, lostStart + 250, FIXTURE_ASPECT);
     expect(tracker.left.tracking).toBe(false);
     expect(tracker.right.tracking).toBe(false);
 
-    t = drive(tracker, t, 20, {});
+    // 恢复后重新跟随
+    t = drive(tracker, lostStart + 300, 20, {});
     expect(tracker.left.tracking).toBe(true);
     expect(tracker.right.tracking).toBe(true);
     expect(tracker.left.x).toBeCloseTo(0.362, 1);

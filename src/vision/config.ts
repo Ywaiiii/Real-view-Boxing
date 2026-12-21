@@ -37,6 +37,11 @@ export interface ActionRecognizerConfig {
   punchForwardSpeedMin: number;
   /** 画面内速度备选阈值（肩宽/秒），斜向出拳时生效 */
   punchImgSpeedMin: number;
+  /**
+   * 腕速达标的短暂记忆窗口（毫秒）：低帧率下速度峰值可能比位置确认（reach/前伸/伸展）
+   * 早一帧到达；窗口内几何条件补齐时仍按出拳判定，避免“拳头已到位但速度已回落”漏判
+   */
+  punchSpeedMemoryMs: number;
   punchCooldownMs: number;
 
   // 勾拳（屈肘 + 向内横摆弧线 + 肩/肘关节驱动）
@@ -121,6 +126,7 @@ export const DEFAULT_RECOGNIZER_CONFIG: ActionRecognizerConfig = {
   punchSpeedMin: 1.2,
   punchForwardSpeedMin: 0.35,
   punchImgSpeedMin: 1.5,
+  punchSpeedMemoryMs: 160,
   punchCooldownMs: 320,
 
   hookMinExt: 0.25,

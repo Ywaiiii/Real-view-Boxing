@@ -58,6 +58,11 @@ interface SideRuntime {
   twistReady: boolean;
   hasValid: boolean;
   lastValidAt: number;
+  /** 最近一次直拳触发时刻：预备（chamber）证据只采信该时刻之后的帧，收拳未完成时不会被再次触发 */
+  lastPunchAt: number;
+  /** 最近一次“腕速达标且可出拳”的时刻与速度（速度记忆窗口用） */
+  lastSpeedOkAt: number;
+  lastSpeedOkSpeed: number;
 }
 
 function createSideRuntime(): SideRuntime {
@@ -74,6 +79,9 @@ function createSideRuntime(): SideRuntime {
     twistReady: false,
     hasValid: false,
     lastValidAt: 0,
+    lastPunchAt: Number.NEGATIVE_INFINITY,
+    lastSpeedOkAt: Number.NEGATIVE_INFINITY,
+    lastSpeedOkSpeed: 0,
   };
 }
 
@@ -648,6 +656,9 @@ export class ActionRecognizer {
         rt.armLenReady = false;
         rt.extReady = false;
         rt.twistReady = false;
+        rt.lastPunchAt = Number.NEGATIVE_INFINITY;
+        rt.lastSpeedOkAt = Number.NEGATIVE_INFINITY;
+        rt.lastSpeedOkSpeed = 0;
       }
       rt.hasValid = true;
       rt.lastValidAt = ts;
@@ -743,10 +754,12 @@ export class ActionRecognizer {
       }
 
       // 动作前状态：preWindowMs 时间窗内该手的最小伸展值/最小向内坐标/最小肘前伸（收拳/预备证据）
+      // 直拳的最小伸展只取上次直拳触发之后的帧：刚出拳时不能拿出拳前的旧站姿当预备证据
       let minExtRecent = ext;
       let minInwardRecent = inward;
       let minElbowFwdRecent = elbowFwd;
       let preValid = false;
+      let extPreValid = false;
       for (let i = 1; i < this.history.length; i += 1) {
         const f = this.history.newest(i);
         if (!f) break;
@@ -756,16 +769,18 @@ export class ActionRecognizer {
         const hsInward = side === 0 ? hs.rx : -hs.rx;
         if (!preValid) {
           preValid = true;
-          minExtRecent = hs.ext;
           minInwardRecent = hsInward;
           minElbowFwdRecent = hs.elbowFwd;
         } else {
-          if (hs.ext < minExtRecent) minExtRecent = hs.ext;
           if (hsInward < minInwardRecent) minInwardRecent = hsInward;
           if (hs.elbowFwd < minElbowFwdRecent) minElbowFwdRecent = hs.elbowFwd;
         }
+        if (f.timestamp > rt.lastPunchAt && (!extPreValid || hs.ext < minExtRecent)) {
+          extPreValid = true;
+          minExtRecent = hs.ext;
+        }
       }
-      const chambered = preValid && minExtRecent <= cfg.punchRearmExt;
+      const chambered = extPreValid && minExtRecent <= cfg.punchRearmExt;
       const extAmp = chambered ? Math.max(0, ext - minExtRecent) : 0;
       const inwardAmp = preValid ? Math.max(0, inward - minInwardRecent) : 0;
       const elbowDrive = preValid ? Math.max(0, elbowFwd - minElbowFwdRecent) : 0;
@@ -787,6 +802,13 @@ export class ActionRecognizer {
       const speedOk =
         speed3d >= cfg.punchSpeedMin &&
         (forwardSpeed >= cfg.punchForwardSpeedMin || imgSpeed >= cfg.punchImgSpeedMin);
+      if (speedOk && rt.punchReady && ts >= rt.nextPunchAt) {
+        rt.lastSpeedOkAt = ts;
+        rt.lastSpeedOkSpeed = speed3d;
+      }
+      // 速度记忆：速度峰值已达标、但位置类条件（reach/前伸）晚一帧才补齐时仍判为有效出拳
+      const speedLatched = ts - rt.lastSpeedOkAt <= cfg.punchSpeedMemoryMs;
+      const triggerSpeed = speedOk ? speed3d : rt.lastSpeedOkSpeed;
       const extOk =
         (ext >= cfg.punchExtMin && extAmp >= cfg.punchExtDeltaMin) ||
         (ext >= cfg.punchAssistExtMin && extAmp >= cfg.punchExtDeltaMin && jointDriveOk);
@@ -798,13 +820,13 @@ export class ActionRecognizer {
         reach >= cfg.punchReachMin &&
         forward >= cfg.punchForwardMin &&
         rise >= cfg.punchWristMinRise &&
-        speedOk;
+        (speedOk || speedLatched);
 
       if (punchTriggered) {
         // 辅助通道触发时伸展比低于 punchExtMin，按辅助阈值计分，避免合理置信度被压到 0
         const extRef = ext >= cfg.punchExtMin ? cfg.punchExtMin : cfg.punchAssistExtMin;
         const confidence = clamp01(
-          0.24 * marginScore(speed3d, cfg.punchSpeedMin, cfg.punchSpeedMin * 0.8) +
+          0.24 * marginScore(triggerSpeed, cfg.punchSpeedMin, cfg.punchSpeedMin * 0.8) +
             0.2 * marginScore(ext, extRef, 0.05) +
             0.18 * marginScore(extAmp, cfg.punchExtDeltaMin, cfg.punchExtDeltaMin * 0.8) +
             0.14 * marginScore(reach, cfg.punchReachMin, 0.25) +
@@ -815,12 +837,15 @@ export class ActionRecognizer {
         rt.nextPunchAt = ts + cfg.punchCooldownMs;
         rt.hookReady = false;
         rt.nextHookAt = Math.max(rt.nextHookAt, ts + cfg.hookCooldownMs);
+        rt.lastPunchAt = ts;
+        rt.lastSpeedOkAt = Number.NEGATIVE_INFINITY;
+        rt.lastSpeedOkSpeed = 0;
         this.pushEvent(
           side === 0 ? 'PUNCH_LEFT' : 'PUNCH_RIGHT',
           side === 0 ? 'left' : 'right',
           ts,
           confidence,
-          speed3d,
+          triggerSpeed,
           ext,
           extAmp,
           forward,
@@ -880,6 +905,8 @@ export class ActionRecognizer {
         rt.nextHookAt = ts + cfg.hookCooldownMs;
         rt.punchReady = false;
         rt.nextPunchAt = Math.max(rt.nextPunchAt, ts + cfg.punchCooldownMs);
+        rt.lastSpeedOkAt = Number.NEGATIVE_INFINITY;
+        rt.lastSpeedOkSpeed = 0;
         this.pushEvent(
           side === 0 ? 'HOOK_LEFT' : 'HOOK_RIGHT',
           side === 0 ? 'left' : 'right',
@@ -1174,6 +1201,9 @@ export class ActionRecognizer {
     rt.armLenReady = false;
     rt.extReady = false;
     rt.twistReady = false;
+    rt.lastPunchAt = Number.NEGATIVE_INFINITY;
+    rt.lastSpeedOkAt = Number.NEGATIVE_INFINITY;
+    rt.lastSpeedOkSpeed = 0;
     const wristX = dh.wristX;
     const wristY = dh.wristY;
     const wristZ = dh.wristZ;
@@ -1253,6 +1283,9 @@ export class ActionRecognizer {
       rt.nextHookAt = 0;
       rt.twist = 0;
       rt.twistReady = false;
+      rt.lastPunchAt = Number.NEGATIVE_INFINITY;
+      rt.lastSpeedOkAt = Number.NEGATIVE_INFINITY;
+      rt.lastSpeedOkSpeed = 0;
     }
     if (!keepCounts) {
       this.counts.PUNCH_LEFT = 0;

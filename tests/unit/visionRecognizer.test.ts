@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { ActionRecognizer } from '../../src/vision/ActionRecognizer';
-import { configFromPreset, DEFAULT_RECOGNIZER_CONFIG } from '../../src/vision/config';
+import { configFromPreset, DEFAULT_RECOGNIZER_CONFIG, type RecognizerPresetId } from '../../src/vision/config';
 import type { ActionEvent, ActionEventType } from '../../src/vision/types';
 import { buildPose, FIXTURE_ASPECT, type PoseFrame, type PoseOptions, type Vec3 } from './visionFixtures';
 
@@ -984,5 +984,150 @@ describe('ActionRecognizer · 抗噪、缺帧与状态', () => {
     expect(rig.of('DODGE_LEFT')).toHaveLength(1);
     expect(rig.of('PUNCH_LEFT')).toHaveLength(1);
     expect(rig.of('PUNCH_RIGHT')).toHaveLength(0);
+  });
+});
+
+describe('ActionRecognizer · 30fps 低帧率与噪声（真实摄像头工况回归）', () => {
+  const STEP_30 = 1000 / 30;
+  const NOISE = 0.012;
+
+  function noisyFrame(
+    side: 'left' | 'right',
+    kind: 'punch' | 'hook',
+    progress: number,
+    seed: number,
+    elapsedMs: number,
+    degraded: boolean,
+  ): PoseFrame {
+    const extra: PoseOptions = { noise: NOISE, seed: seed * 1000 + Math.round(elapsedMs / 3.3) };
+    if (kind === 'punch') {
+      extra.leftPunch = 0;
+      extra.rightPunch = 0;
+      if (degraded) {
+        extra.punchElbow = DEGRADED_PUNCH_TARGET.elbow;
+        extra.punchWrist = DEGRADED_PUNCH_TARGET.wrist;
+      }
+      if (side === 'left') {
+        extra.leftPunch = progress;
+        if (degraded) extra.leftShoulderZ = -0.05 * progress;
+      } else {
+        extra.rightPunch = progress;
+        if (degraded) extra.rightShoulderZ = -0.05 * progress;
+      }
+    } else {
+      extra.leftHook = 0;
+      extra.rightHook = 0;
+      extra.leftHookElbow = 1;
+      extra.rightHookElbow = 1;
+      if (side === 'left') extra.leftHook = progress;
+      else extra.rightHook = progress;
+    }
+    return guardPose(extra);
+  }
+
+  function runNoisy30(
+    side: 'left' | 'right',
+    kind: 'punch' | 'hook',
+    seed: number,
+    preset: RecognizerPresetId = 'standard',
+    degraded = false,
+  ): Rig {
+    const rig = new Rig(configFromPreset(preset));
+    rig.feed(500, guardPose(), STEP_30);
+    const seg =
+      kind === 'punch'
+        ? { extendMs: 160, holdMs: 120, retractMs: 200 }
+        : { extendMs: 140, holdMs: 120, retractMs: 200 };
+    const total = seg.extendMs + seg.holdMs + seg.retractMs + 100;
+    const frames = Math.round(total / STEP_30);
+    const dt = total / frames;
+    for (let i = 0; i < frames; i += 1) {
+      rig.now += dt;
+      const el = (i + 1) * dt;
+      let progress: number;
+      if (el <= seg.extendMs) progress = el / seg.extendMs;
+      else if (el <= seg.extendMs + seg.holdMs) progress = 1;
+      else progress = clamp01(1 - (el - seg.extendMs - seg.holdMs) / seg.retractMs);
+      const frame = noisyFrame(side, kind, progress, seed, el, degraded);
+      const produced = rig.recognizer.process(frame.landmarks, frame.worldLandmarks, rig.now);
+      if (produced) rig.events.push(...produced);
+    }
+    rig.feed(600, guardPose(), STEP_30);
+    return rig;
+  }
+
+  function expectedType(side: 'left' | 'right', kind: 'punch' | 'hook'): ActionEventType {
+    if (kind === 'punch') return side === 'left' ? 'PUNCH_LEFT' : 'PUNCH_RIGHT';
+    return side === 'left' ? 'HOOK_LEFT' : 'HOOK_RIGHT';
+  }
+
+  function strikingTypes(rig: Rig): ActionEventType[] {
+    return rig
+      .types()
+      .filter((t) => t === 'PUNCH_LEFT' || t === 'PUNCH_RIGHT' || t === 'HOOK_LEFT' || t === 'HOOK_RIGHT');
+  }
+
+  it('30fps + 0.012 噪声：四种拳法在标准预设下逐种子稳定触发 1 次，不误判为其它拳法', () => {
+    const variants: { side: 'left' | 'right'; kind: 'punch' | 'hook' }[] = [
+      { side: 'left', kind: 'punch' },
+      { side: 'right', kind: 'punch' },
+      { side: 'left', kind: 'hook' },
+      { side: 'right', kind: 'hook' },
+    ];
+    for (const v of variants) {
+      const expected = expectedType(v.side, v.kind);
+      for (let seed = 1; seed <= 12; seed += 1) {
+        const rig = runNoisy30(v.side, v.kind, seed);
+        expect(rig.types(), `${expected} seed=${seed}`).toEqual(
+          expect.arrayContaining([expected]),
+        );
+        expect(strikingTypes(rig), `${expected} seed=${seed}`).toEqual([expected]);
+      }
+    }
+  });
+
+  it('30fps + 0.012 噪声：降级直拳（深度/伸展偏低）左右手走速度记忆 + 辅助通道，全部触发且计量真实', () => {
+    for (const side of ['left', 'right'] as const) {
+      const expected = expectedType(side, 'punch');
+      for (let seed = 1; seed <= 12; seed += 1) {
+        const rig = runNoisy30(side, 'punch', seed, 'standard', true);
+        expect(strikingTypes(rig), `${expected} degraded seed=${seed}`).toEqual([expected]);
+        const event = rig.of(expected)[0]!;
+        // 位置类条件（reach/前伸）晚于速度峰值补齐时，事件里记录的仍是达标的速度
+        expect(event.metrics.speed).toBeGreaterThanOrEqual(DEFAULT_RECOGNIZER_CONFIG.punchSpeedMin);
+        expect(event.metrics.extension).toBeGreaterThanOrEqual(
+          DEFAULT_RECOGNIZER_CONFIG.punchAssistExtMin,
+        );
+        expect(event.confidence).toBeGreaterThan(0.5);
+      }
+    }
+  });
+
+  it('30fps 下灵敏/标准预设的快速收拳不会触发第二次判定（预备证据只采信上次出拳之后的帧）', () => {
+    for (const preset of ['sensitive', 'standard'] as const) {
+      for (const side of ['left', 'right'] as const) {
+        const expected = expectedType(side, 'punch');
+        for (let seed = 1; seed <= 12; seed += 1) {
+          const rig = runNoisy30(side, 'punch', seed, preset);
+          expect(strikingTypes(rig), `${preset} ${expected} seed=${seed}`).toEqual([expected]);
+        }
+      }
+    }
+  });
+
+  it('30fps 静止格挡 + 噪声 0.02：4 秒内只有 1 次 GUARD，无出拳/勾拳/闪避误报', () => {
+    const rig = new Rig();
+    rig.feed(
+      4000,
+      (elapsed) => guardPose({ noise: 0.02, seed: 7000 + Math.round(elapsed / 3.3) }),
+      STEP_30,
+    );
+    expect(rig.of('GUARD')).toHaveLength(1);
+    expect(rig.of('PUNCH_LEFT')).toHaveLength(0);
+    expect(rig.of('PUNCH_RIGHT')).toHaveLength(0);
+    expect(rig.of('HOOK_LEFT')).toHaveLength(0);
+    expect(rig.of('HOOK_RIGHT')).toHaveLength(0);
+    expect(rig.of('DODGE_LEFT')).toHaveLength(0);
+    expect(rig.of('DODGE_RIGHT')).toHaveLength(0);
   });
 });

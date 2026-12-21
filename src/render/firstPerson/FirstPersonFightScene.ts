@@ -144,7 +144,7 @@ export class FirstPersonFightScene {
   start(): Promise<void> {
     if (this.cleanedUp) return Promise.resolve();
     this.handleResize();
-    this.renderFrame(performance.now(), 0);
+    this.renderFrame(0);
     this.lastFrameAt = 0;
     this.running = true;
     this.rafId = requestAnimationFrame(this.tick);
@@ -191,11 +191,11 @@ export class FirstPersonFightScene {
     if (!this.running || this.cleanedUp) return;
     const dtMs = this.lastFrameAt > 0 ? Math.min(Math.max(now - this.lastFrameAt, 0), 50) : 0;
     this.lastFrameAt = now;
-    this.renderFrame(now, dtMs);
+    this.renderFrame(dtMs);
     if (this.running && !this.cleanedUp) this.rafId = requestAnimationFrame(this.tick);
   };
 
-  private renderFrame(wallNow: number, dtMs: number): void {
+  private renderFrame(dtMs: number): void {
     const snapshot = this.session.getSnapshot();
     const paused = this.session.getStatus() === 'paused';
 
@@ -246,7 +246,8 @@ export class FirstPersonFightScene {
     );
 
     if (this.gloves) {
-      this.gloves.update(wallNow, this.session.getInputMode() === 'camera');
+      // 用真实墙钟（performance.now）而不是 rAF 的帧起始时间戳：姿态年龄 / 外推时长按真实现在时刻计算
+      this.gloves.update(performance.now(), this.session.getInputMode() === 'camera');
     }
 
     this.renderer.render(this.scene, this.camera);

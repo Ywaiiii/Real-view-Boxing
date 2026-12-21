@@ -5,6 +5,7 @@ import { useCameraState } from '../app/useCameraSession';
 import { FightAudio } from '../audio/FightAudio';
 import { RhythmMusic } from '../audio/RhythmMusic';
 import { CameraPreview } from '../components/CameraPreview';
+import { FightDebugOverlay } from '../components/fight/FightDebugOverlay';
 import { FightHud } from '../components/fight/FightHud';
 import { ModeHud } from '../components/fight/ModeHud';
 import { PauseOverlay } from '../components/fight/PauseOverlay';
@@ -26,7 +27,7 @@ import { ActionRecognizer } from '../vision/ActionRecognizer';
 import { loadCalibrationProfile } from '../vision/calibration';
 import { configFromPreset } from '../vision/config';
 import { deriveVisionGuidance } from '../vision/guidance';
-import { GloveRuntime } from '../vision/glove/GloveRuntime';
+import { GloveRuntime, type GloveRuntimeDebug } from '../vision/glove/GloveRuntime';
 import { GloveTracker } from '../vision/glove/GloveTracker';
 import { disposePoseEngine, loadPoseEngine, type PoseEngine } from '../vision/poseEngine';
 import { SkeletonOverlay } from '../vision/skeletonOverlay';
@@ -114,6 +115,7 @@ export function FightPage() {
   const [loopError, setLoopError] = useState<string | null>(null);
   const [loopNonce, setLoopNonce] = useState(0);
   const [visionDebug, setVisionDebug] = useState<VisionDebugSnapshot | null>(null);
+  const [gloveDebug, setGloveDebug] = useState<GloveRuntimeDebug | null>(null);
   const [recognizeToast, setRecognizeToast] = useState<ActionEvent | null>(null);
   const toastTimerRef = useRef<number | null>(null);
 
@@ -421,6 +423,8 @@ export function FightPage() {
         },
         onDebug: (next) => {
           setVisionDebug(next);
+          // 调试面板的拳套位置取自渲染端同一套采样逻辑（含外推预测），在快照时刻求值
+          setGloveDebug(gloveRuntime ? gloveRuntime.getDebugSnapshot(performance.now()) : null);
         },
         onError: (error) => {
           loopRunningRef.current = false;
@@ -449,6 +453,7 @@ export function FightPage() {
       gloveRuntime?.reset();
       setLoopRunning(false);
       setVisionDebug(null);
+      setGloveDebug(null);
     };
   }, [
     cameraActive,
@@ -612,6 +617,10 @@ export function FightPage() {
               onPause={handlePause}
             />
           )
+        ) : null}
+
+        {cameraActive ? (
+          <FightDebugOverlay gameFps={fps} visionDebug={visionDebug} gloveDebug={gloveDebug} />
         ) : null}
 
         {cameraActive ? (

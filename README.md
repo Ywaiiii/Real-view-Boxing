@@ -103,8 +103,8 @@ npm run preview    # http://localhost:4173 预览构建产物
 
 核心原则是**两套系统严格解耦**：
 
-- **A. 拳套实时跟手系统**（`src/vision/glove/`）：`GloveTracker` 只吃 MediaPipe 关键点（肩 / 肘 / 腕），用 One Euro 滤波 + 速度估计计算左右手腕的镜像画面坐标、前向深度、旋转与缩放，以及肘角、腕肩距离、肩部转动、置信度等运动学量；`GloveRuntime` 为左右手各维护独立通道，在两次推理之间按最新姿态年龄做有上限的短时外推（`predictionEnabled` 可关，外推距离有上限），并记录端到端延迟。真实手腕一动，同侧拳套在下一个渲染帧就移动，不等识别结果。
-- **B. 拳击动作识别系统**（`ActionRecognizer`）：保留 `PUNCH_LEFT` / `PUNCH_RIGHT` / `HOOK_LEFT` / `HOOK_RIGHT`（直拳与勾拳的判定特征见上图），只负责确认拳法类别与攻击有效性；每个动作事件带唯一 `id`（`act-<实例>-<序号>`），一次真实出拳只触发一次攻击。对局中出拳命中才出现冲击波 / 音效 / 伤害数字，挥空不会强行播放命中特效。
+- **A. 拳套实时跟手系统**（`src/vision/glove/`）：`GloveTracker` 只吃 MediaPipe 关键点（肩 / 肘 / 腕），用 One Euro 滤波 + 速度估计计算左右手腕的镜像画面坐标、前向深度、旋转与缩放，以及肘角、腕肩距离、肩部转动、置信度等运动学量；`GloveRuntime` 为左右手各维护独立通道，在两次推理之间做有上限的短时外推：外推时长 = 姿态年龄 + 该结果的推理管线耗时（`resultAt − frameArrivedAt`，封顶 400ms），总时长封顶 `maxPredictionMs`（140ms）；xy / 深度 / 旋转三个通道各自有速度阈值（0.3 / 1.1 / 1.3，均高于 30fps 静止关键点抖动的速度）与**软增益门限**——速度刚过阈值只按比例外推，达到阈值 2 倍才全额补偿，静止抖动几乎不触发外推；位移上限 `maxPredictionDistance` 0.1、`maxPredictionDepth` 0.26、`maxPredictionRotation` 0.34 同时约束急停过冲（`predictionEnabled` 可关）。实测（30fps 摄像头 + 45ms 推理管线 + 60fps 渲染的回放仿真）：开启预测后直拳 / 勾拳的 xy / 深度 / 旋转滞后由滤波后的约 76–92ms 降到约 42–60ms。真实手腕一动，同侧拳套在下一个渲染帧就移动，不等识别结果。**双手格挡保持**：`VisionLoop` 每帧把识别器给出的左右手实时格挡高位（`guardHigh`）交给 `GloveRuntime.noteGuard`——双手同时高位且稳住满 `guardHoldDelayMs`（140ms）后，拳套从当前追踪位置平滑收敛到守备锚点（左 `(0.36, 0.40)` / 右 `(0.64, 0.40)`、深 0.22、旋转 ±0.22，收敛时间常数 140ms），之后不再跟随摄像头手位漂移，只做自身轻微正弦摆动（xy 约 ±0.007 / ±0.013、深度约 ±0.016、旋转约 ±0.05）；单手另行离位时只释放该侧，且释放条件同时检测原始 `guardHigh` 变化与速度（平面 0.85 / 深度 2.6 / 旋转 3.0，均高于静止抖动实测上限）——直拳出拳第一帧即凭深度速度释放、勾拳凭原始格挡位下降或速度释放；释放后经 `guardReleaseBlendMs`（70ms）从保持姿态平滑过渡回真实跟手，收拳回到高位后重新锁定（`guardHoldEnabled` 可关）。
+- **B. 拳击动作识别系统**（`ActionRecognizer`）：保留 `PUNCH_LEFT` / `PUNCH_RIGHT` / `HOOK_LEFT` / `HOOK_RIGHT`（直拳与勾拳的判定特征见上图），只负责确认拳法类别与攻击有效性；每个动作事件带唯一 `id`（`act-<实例>-<序号>`），一次真实出拳只触发一次攻击。对局中出拳命中才出现冲击波 / 音效 / 伤害数字，挥空不会强行播放命中特效。针对真实摄像头 30fps + 关键点抖动工况：直拳腕速达标后有 `punchSpeedMemoryMs`（160ms）短暂记忆窗口——速度峰值比位置类条件（reach / 前伸）早一帧到达时仍判为有效出拳（事件里记录达标时的真实速度）；直拳预备证据只采信上次出拳之后的帧，避免收拳未完成时被再次判定。
 - **与攻击动画同步**：`FirstPersonGloves` 每帧渲染 `GloveRuntime` 里的真实跟手位置（位置 / 旋转 / 缩放 / 深度 / 左右手拇指朝向），只在快速移动时出现短促拖尾（减少动态效果时禁用）；拳套回位由真实手腕收回驱动或平滑回归守备位，不会在玩家已经收拳后继续播完整的预设出拳动画。
 - **不重复触发**：识别层冷却 + 重新武装、`CameraInputSource` 冷却去抖、引擎攻击状态机三层防线；对局中拳套命中攻击的判定仍完全由 `ActionEvent → CameraInputSource → InputFrame → 引擎` 这条链决定。
 
@@ -134,6 +134,7 @@ npm run preview    # http://localhost:4173 预览构建产物
 
 1. 首页「开始游戏」进入模式选择页：点击模式卡片查看玩法介绍与规则（CLASSIC / DEFENSE / SURVIVAL 另可选三档难度，TRAINING / COMBO / RHYTHM 使用固定规则）→「配置摄像头并继续」进入「摄像头启动」页。页面显示本地动作模型状态（加载中 / 就绪 · GPU 或 CPU / 加载失败）；开启摄像头后，模型就绪时「开始比赛（摄像头动作识别 · CAMERA）」按钮可用。模型加载失败可重试，或直接「先用键盘备用模式开战（KEYBOARD ASSIST）」。
 2. 进入对战页后默认是 **3D 第一人称**画面（Three.js，懒加载独立 chunk）：相机即玩家双眼——守备时双拳在画面下方，直拳向对手前伸、勾拳横摆越过中线，拳套位置全部来自 `GloveRuntime` 的实时跟手样本（`PlayerGloves3D`，与出拳判定无关）；对手 / 沙袋、围绳立柱、观众席与聚光灯为程序化低模 3D，闪避 / 受击 / 破防 / KO 会带动相机横移、下潜、后仰或倒地，命中闪光、冲击环、浮动伤害数字（含 `COUNTER` / `COMBO` 与得分加成）由 3D 特效层 `Effects3D` 按 1280×720 设计坐标投影绘制。右下角「切到 2D」可随时切到 Phaser 2D 侧视画面（含 2D 第一人称拳套层 `FirstPersonGloves`），再点「切到 3D」切回；对局、识别与 HUD 不受视角切换影响，任意时刻只有一个渲染画布。HUD 显示 `CAMERA` 徽标与识别状态 chip（待机 / 模型加载中 / 等待首帧 / 未检测到人体 / 正在追踪 / 置信度低 / 识别出错）；右上画中画保留镜像摄像头预览并叠加骨骼，标注「CAMERA · 实时识别」。对手出拳前摇预警、受击动画、命中闪光、浮动伤害数字（含 `COUNTER` / `COMBO` 与得分加成）、挥空 / 命中 / 格挡 / 破防 / 闪避 / KO 音效和震动反馈均实时触发。
+   - **实时调试面板**（`src/components/fight/FightDebugOverlay.tsx`）：仅在 CAMERA 模式显示于对战画面左上角（只读、不拦截操作；键盘降级 / 键盘模式不显示），全部数据来自真实链路：游戏 FPS（渲染循环实测）、识别帧率（次/秒，附摄像头帧率属性）、识别耗时（推理 ms · 后处理 ms）、动作识别结果（无 / 双手格挡 / 某拳法 + 置信度 %）、左右手腕坐标（镜像归一化，无人体时如实显示「未检测」）、左右拳套当前位置与实际深度（取自渲染端同一套 `GloveRuntime` 采样，外推帧标注「外推 +Nms」，双手格挡锁定期间标注「格挡保持」，无追踪时如实显示「未追踪」）、帧延迟（帧到达 → 渲染的 P95 与样本数）、识别延迟（手腕起动 → 识别确认的 P50 / P95 与样本数）；尚无样本时显示「采样中」。
 3. 通过 `VisionLoop`（独立 rAF 循环）识别出的 `ActionEvent` 只交给 `CameraInputSource`：它不依赖 MediaPipe / DOM / Phaser，负责时间戳乱序拒绝、每个手独立 320ms 冷却去抖（直拳与勾拳共享）、待消费队列上限 2 拳、闪避单槽与 420ms 冷却、格挡锁存与 160ms 释放宽限，输出与键盘完全同构的 `InputFrame`；`InputRouter` 按模式轮询对应输入源，当前模式引擎再用 `BoxerActor` 攻击状态机（前摇 / 命中 / 收招）与输入缓冲做最终裁决，因此单帧识别波动不会重复出招。
 4. 对局中任意键盘战斗键（`J` `K` `U` `I` `Space` `H` `A` `D` `S`）都会立即切回键盘并把该局标记为 `KEYBOARD ASSIST`，识别循环随之停止、画中画退化为「CAMERA · 仅预览」、画面回到 2D 侧视（切换按钮隐藏）；本局成绩写入键盘分榜。
 5. 异常兜底：动作模型加载失败、识别循环出错、摄像头画面不可用都会在对战页顶部给出中文提示条，可重试或按键盘键切到 `KEYBOARD ASSIST` 继续打完。
@@ -147,11 +148,11 @@ npm test           # Vitest 单元测试（战斗核心 / 六模式引擎 / AI /
 npm run e2e        # Playwright 端到端测试（模拟摄像头 + 本地模型真实推理，含六种模式流程）
 ```
 
-- 单元测试共 15 个文件、213 条：
+- 单元测试共 15 个文件、224 条：
   - `tests/unit/gloveTracker.test.ts`（10 条）：拳套跟手核心——镜像左右手映射不颠倒、左 / 右直拳只带动同侧拳套且起始帧不重复、左 / 右勾拳横向过中线且旋转自然 / 深度保持低位（与直拳轨迹不同）、静止抖动抑制（One Euro 滤波后抖动小于原始输入）、可见度不足 / 无人体立即停止追踪并可恢复、运动学指标（置信度、肘角、腕肩距离、肩部转动）、`glovePointToView` 反算回镜像画面坐标、校准锚点与 `reset`。
-  - `tests/unit/gloveRuntime.test.ts`（8 条）：`GloveRuntime` 短时预测开关与外推上限、姿态年龄与结果年龄、帧延迟 / 起动 / 识别 / 攻击延迟统计与 `resetLatency`、`getDebugSnapshot` 左右手目标与实际位置、`setPredictionEnabled` 等。
+  - `tests/unit/gloveRuntime.test.ts`（15 条）：`GloveRuntime` 短时预测开关与外推上限、姿态年龄 + 推理管线耗时补偿（xy / 深度 / 旋转三通道分别外推与各自上限）、**软增益门限**（速度刚过阈值按比例外推、达到 2 倍阈值才全额补偿、阈值以下不外推）、结果年龄与过期回收、帧延迟 / 起动 / 识别 / 攻击延迟统计与 `resetLatency`、`renderFps`、`getDebugSnapshot` 左右手目标与实际位置、`setPredictionEnabled` 等；**双手格挡保持（4 条）**：双手高位连续 140ms 才锁定且锁定时位置连续不跳变、锁定后摄像头手位漂移 ±0.06 时拳套停在守备锚点附近只做小幅自身摆动（缩放仍随深度变化）、半格挡永不锁定、单手离位 / 深度速度 / 平面速度 / 旋转速度各释放通道只释放对应侧并在速度低于阈值时保持、释放后 70ms 线性混合回真实跟手、`guardHoldEnabled: false` 不锁定、调试快照 `targetX` 仍跟手而 `actualX` 停在锚点、`reset` 清空保持与计时。
   - `tests/unit/gameModes.test.ts`（31 条）：六种模式引擎与统一结果层——模式工厂与确定性种子、`BoxerActor` 复用（前摇 / 收招 / 闪避无敌 / 连击倍率）、TRAINING 干净命中 / 擦碰 / 拳速加成 / 30 秒结算、DEFENSE 完整格挡 / 半格挡 / 闪避 / 破防 / KO 落败 / 45 秒撑满成功、SURVIVAL 每秒 +3 存活分 / 波次提速 / 挂机 KO、COMBO 组合生成 / 按序计分 / 整组奖励 / 打错重置 / 全部完成与超时、RHYTHM 拍点生成 / PERFECT / GOOD / MISS / 准确度评级 / 过关与平局线，以及 `buildModeRecord` / `buildModeResultView` 的统一记录与文案、旧快照回退 classic。
-  - `tests/unit/visionRecognizer.test.ts`（43 条）：用 60fps 确定性姿态夹具驱动 `ActionRecognizer`，覆盖左右直拳（含不重复触发、冷却、收拳重新武装、慢动作/低可见度/未收拳/无预备拒绝）、**真实相机直拳校准**（降级直拳经关节自由度辅助通道在标准 / 灵敏预设触发且左右对称、朝中线横摆越线带转肩的直拳不被抢先误判为勾拳或双触发、无肘前摆/肩内转时辅助通道不放行）、**左右勾拳与关节自由度**（屈肘横摆弧线、向内击打点、重新武装、冷却、慢速/低可见度拒绝、仅肘前摆触发、仅肩内转触发、两者皆无不触发、直拳/勾拳互不误判、三档预设、阈值热更新）、格挡（完整/半格挡、滞回、保持时长）、左右闪避（幅度、速度、回中重新武装）、噪声与缺帧（`markNoPose`）、肩部低可见度、配置热更新与预设。
+  - `tests/unit/visionRecognizer.test.ts`（47 条）：用确定性姿态夹具驱动 `ActionRecognizer`，覆盖左右直拳（含不重复触发、冷却、收拳重新武装、慢动作/低可见度/未收拳/无预备拒绝）、**真实相机直拳校准**（降级直拳经关节自由度辅助通道在标准 / 灵敏预设触发且左右对称、朝中线横摆越线带转肩的直拳不被抢先误判为勾拳或双触发、无肘前摆/肩内转时辅助通道不放行）、**左右勾拳与关节自由度**（屈肘横摆弧线、向内击打点、重新武装、冷却、慢速/低可见度拒绝、仅肘前摆触发、仅肩内转触发、两者皆无不触发、直拳/勾拳互不误判、三档预设、阈值热更新）、格挡（完整/半格挡、滞回、保持时长）、左右闪避（幅度、速度、回中重新武装）、噪声与缺帧（`markNoPose`）、肩部低可见度、配置热更新与预设；**30fps 低帧率与噪声（真实摄像头工况回归）**（4 条）：30fps + 0.012 噪声下四种拳法各 12 个噪声种子全部恰好触发 1 次且不误判、降级直拳（速度记忆 + 辅助通道）左右手 12 种子全部触发且事件速度为达标时的真实值、灵敏 / 标准预设快速收拳不触发第二次判定、30fps 静止格挡 + 0.02 噪声 4 秒零误报。
   - `tests/unit/fightEngine.test.ts`（24 条）：规则与战斗引擎，包括左右勾拳的伤害 13 / 体力 10 / 前摇 100ms / 收招 240ms、格挡结算、连击循环、反击、输入缓冲与「勾拳优先于同帧直拳」。
   - `tests/unit/cameraInput.test.ts`（26 条）：覆盖 `CameraInputSource` 七类事件映射、同手冷却与左右手独立（直拳与勾拳共享冷却）、队列上限、乱序时间戳拒绝、闪避单槽冷却、禁用/释放、格挡锁存与释放宽限、单帧丢失人体；以及通过 `InputRouter` + `FightEngine` 验证视觉出拳（含勾拳）/ 连击 / 格挡 / 闪避完整链路与防重复触发。
   - `tests/unit/input.test.ts`（10 条）：键盘输入源，含 `U` / `I` 左右勾拳与直拳队列独立、reset / 失焦 / 禁用清空。
@@ -160,11 +161,11 @@ npm run e2e        # Playwright 端到端测试（模拟摄像头 + 本地模型
   - 其余：`visionInfra`（10，含 `poseEngine` 回退与 Worker 协议）、持久化（8）、AI（7）、能力检测（5）、应用状态（6）、引导（4）。
 - E2E 默认复用系统已安装的 **Microsoft Edge**（`channel: 'msedge'`），并使用 Chromium 假摄像头参数（`--use-fake-device-for-media-stream`、`--use-fake-ui-for-media-stream`）。
 - 如需改用 Playwright 自带 Chromium：先执行 `npx playwright install chromium`，再运行 `PW_CHANNEL=chromium npm run e2e`。
-- E2E 共 22 条（原有 12 条 + 六模式 6 条 + 同步实验室 2 条 + 3D 第一人称视角 2 条）：
+- E2E 共 24 条（原有 12 条 + 六模式 6 条 + 同步实验室 2 条 + 3D 第一人称视角 4 条）：
   - 原有 12 条：摄像头真实预览（假设备流）→ 模型就绪 → CAMERA 模式开战（CAMERA 徽标、识别状态 `no-person`、骨架画布不伪造关键点）→ 键盘介入自动降级为 KEYBOARD ASSIST → 出拳、格挡、暂停/恢复/重开；完整对局结算写入 `KEYBOARD` 分榜且 `CAMERA` 分榜保持为空；设置持久化；权限被拒与浏览器不支持时的提示和键盘备用；动作模型加载失败时「开始比赛」保持禁用且可重试 / 键盘开战；动作识别测试页（本地 WASM/模型加载、无人体时如实报告 `no-person` 且计数为 0、性能指标推进、阈值预设/自定义/恢复、重新连接、关闭摄像头、返回主页释放设备、权限被拒提示）。
   - `tests/e2e/modes.spec.ts`（6 条）：模式选择页六张卡片、详情切换与难度区显隐；TRAINING 键盘出拳连续命中（连击 ×2）、30 秒结算显示「训练时间到」、写入 KEYBOARD 分榜、重开复位与战绩弹窗按模式筛选；DEFENSE 按住空格完整格挡得分、连防统计与暂停冻结；COMBO 按提示顺序出拳推进进度、整组奖励与打错重置；SURVIVAL 挂机被击倒后结果页展示「止步第 N 波 · HP 归零」并可重开；RHYTHM 错过拍点判 MISS 并按时长以「准确度 0% · 评级 D」结算。
   - `tests/e2e/sync.spec.ts`（2 条）：同步实验室。① 真实摄像头链路（假设备）：只请求本站资源，模型就绪（Worker / 主线程），无人体时面板如实显示无样本 / 未追踪 / P95「样本不足」/ 0 条事件，预测开关与关闭摄像头复位，实测指标写入 `test-results/sync-lab-camera-metrics.json`；② 确定性姿态回放（`__rbDevPose.play`，与真实摄像头同一后处理链路）：左直拳 / 右直拳 / 左勾拳 / 右勾拳依次回放，断言拳套跟手与左右映射、勾拳与直拳轨迹 / 深度 / 旋转分离、同侧独立、预测外推命中、回守备位、每种拳法恰好 1 个事件且 action ID 唯一、无重复触发，延迟样本写入 `test-results/sync-lab-replay-metrics.json`。
-  - `tests/e2e/fightView3d.spec.ts`（2 条）：3D 第一人称视角与 2D 切换。① CAMERA 开战默认 `data-view="fp3d"` 且画布为 Three.js（`data-engine="three"`）、显示切换按钮；点「切到 2D」→ `side2d`（Three 画布移除、仅 1 个 Phaser 画布、按钮文案变化）→ 再切回 `fp3d`；暂停冻结计时、继续、重新开始（计时复位且仍为 3D 单画布）；按 `J` 降级键盘后按钮消失并回到 2D 侧视；② 键盘模式开战：`side2d`、无切换按钮、无 Three.js 画布。
+  - `tests/e2e/fightView3d.spec.ts`（4 条）：3D 第一人称视角、实时调试面板、双手格挡保持与 2D 切换。① CAMERA 开战默认 `data-view="fp3d"` 且画布为 Three.js（`data-engine="three"`）、显示切换按钮与实时调试面板；点「切到 2D」→ `side2d`（Three 画布移除、仅 1 个 Phaser 画布、按钮文案变化）→ 再切回 `fp3d`；暂停冻结计时、继续、重新开始（计时复位且仍为 3D 单画布）；按 `J` 降级键盘后按钮与调试面板消失并回到 2D 侧视；② 实时调试面板：游戏 FPS / 识别帧率 / 识别耗时来自真实链路持续刷新，假摄像头无人体时手腕「未检测」、拳套「未追踪」、动作「无」；循环回放「格挡 → 左直拳 → 格挡」（`__rbDevPose.play`）后，左手腕 / 左拳套坐标始终在左半侧、右手腕 / 右拳套在右半侧，动作识别显示「左直拳 · 置信 N%」，帧延迟 P95 与识别延迟 P50 / P95 出现实测样本；③ 键盘模式开战：`side2d`、无切换按钮、无调试面板、无 Three.js 画布；④ 双手格挡保持（`__rbDevPose.play` 单次回放「双手高位稳住 → 左直拳 → 收回格挡」，60fps 合成关键点抖动 + 躯干缓慢横移带动摄像头手腕持续漂移）：锁定后左右拳套 `data-guard-hold="true"` 并标注「格挡保持」、`data-predicted="false"`、位置停留在各自守备锚点带内，摄像头手腕横移范围 > 0.008 而两只拳套横移范围 < 0.03（不跟手漂移且存在自身小幅摆动）；左直拳时只有左拳套解除保持并前伸（深度 > 0.5）、右拳套保持不动；收拳后左拳套重新锁定回守备带内。
 
 
 ## 目录结构
@@ -200,7 +201,7 @@ tests/
 
 ## 设计约定
 
-- `game/core` 与 `game/modes` 不依赖 React / Phaser / DOM，可单独测试；动作识别模块 `vision/` 同样不依赖游戏层。六种模式的引擎统一实现 `ModeEngine` 接口，`GameSession` 只按 `{ mode, difficulty, seed }` 通过工厂创建引擎——视觉识别接口对所有模式完全一致：视觉输入链路为 `VisionLoop → ActionEvent[] → CameraInputSource.ingestEvents → InputFrame → InputRouter → ModeEngine`，`CameraInputSource` 只认统一的 `ActionEvent`，各模式引擎只认 `InputFrame`，两者之间没有直接引用；识别层仅通过 `guardProvider` 暴露实时格挡等级。
+- `game/core` 与 `game/modes` 不依赖 React / Phaser / DOM，可单独测试；动作识别模块 `vision/` 同样不依赖游戏层。六种模式的引擎统一实现 `ModeEngine` 接口，`GameSession` 只按 `{ mode, difficulty, seed }` 通过工厂创建引擎——视觉识别接口对所有模式完全一致：视觉输入链路为 `VisionLoop → ActionEvent[] → CameraInputSource.ingestEvents → InputFrame → InputRouter → ModeEngine`，`CameraInputSource` 只认统一的 `ActionEvent`，各模式引擎只认 `InputFrame`，两者之间没有直接引用；识别层仅通过 `guardProvider` 暴露实时格挡等级；`VisionLoop` 每帧从识别器调试态读取左右手实时 `guardHigh` 并调用 `GloveRuntime.noteGuard`，是双手格挡保持的唯一触发来源（不读游戏引擎的格挡状态，键盘模式不涉及）。
 - 统一结果层：所有模式结束时由 `GameSession` 产生 `fightEnd` 事件，`buildModeRecord` 把快照转成同构的 `FightRecord` 写入对应输入模式分榜，`buildModeResultView` 决定统一结果页的标题、判定原因与统计项；未知 / 旧版快照回退为 classic。
 - 视觉输入在适配层（冷却 / 去抖 / 队列上限 / 锁存与宽限）和引擎层（攻击状态机 / 输入缓冲 / 体力）各有一次防线，单帧识别波动不会造成重复出招或防御闪烁。
 - 渲染层不修改引擎状态，仅读取 `GameSession` 的快照与事件队列；音效与震动同样只订阅事件流，不反向影响战斗逻辑；识别/推理由独立 rAF 循环驱动，不参与游戏渲染。3D 第一人称场景（`FirstPersonFightScene`）与 2D `FightScene` 完全对称：只读同一份快照与事件队列，视角切换只销毁并重建渲染器，不影响对局状态；Three.js 通过动态 `import()` 按需加载（独立 chunk），键盘模式与 2D 侧视不会下载 3D 场景。

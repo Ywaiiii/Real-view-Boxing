@@ -302,6 +302,13 @@ export class VisionLoop {
     }
     const processMs = performance.now() - t1;
 
+    // 双手格挡保持：把本帧识别器的单手高位判定交给拳套运行时——双手高位稳住后拳套锁定仅做轻微摆动，
+    // 出拳 / 离位的第一帧立即恢复跟手（无姿态时 markNoPose 已把两手 guardHigh 置为 false）
+    if (recognizer && runtime) {
+      const guard = recognizer.getDebugState();
+      runtime.noteGuard(guard.left.guardHigh, guard.right.guardHigh, ts);
+    }
+
     // 识别确认延迟（真实测量）：动作起始帧 → 本帧产出出拳/勾拳识别事件
     if (events && events.length > 0 && tracker && runtime) {
       for (const ev of events) {

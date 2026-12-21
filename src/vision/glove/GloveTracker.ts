@@ -14,7 +14,10 @@ export const GLOVE_SIDES: readonly GloveSide[] = ['left', 'right'];
 export interface GloveHandReading {
   /** 本帧是否看到该侧手腕/肘/肩 */
   visible: boolean;
-  /** 是否正在追踪（本帧可见） */
+  /**
+   * 是否正在追踪：看到该手的帧为 true；短暂掉点（可见度不足 / 无人体）在 lostAfterMs 宽限期内
+   * 保持 true 并保留最后有效位姿、速度清零（不保持旧位置冒充新帧：updatedAt 不前移，超过宽限期立即 false）
+   */
   tracking: boolean;
   /** 关键点最低可见度 0..1，作为动作置信度 */
   confidence: number;
@@ -93,6 +96,8 @@ export interface GloveTrackerConfig {
   minShoulderWidth: number;
   /** 肩中/肩宽锚点 EMA 时间常数（ms） */
   anchorTauMs: number;
+  /** 速度 EMA 时间常数（ms；越小外推速度越跟手，越大越平稳） */
+  velocityTauMs: number;
   /** 运动起始：原始拳套平面速度阈值（归一化单位/秒） */
   onsetSpeedMin: number;
   /** 运动结束：速度回落到该值以下并保持 quietMs 才结束本次动作 */
@@ -105,13 +110,15 @@ export interface GloveTrackerConfig {
 }
 
 export const GLOVE_TRACKER_DEFAULTS: GloveTrackerConfig = {
-  filterMinCutoff: 2.0,
-  filterBeta: 3.4,
-  filterDerivativeCutoff: 1.4,
-  depthMinCutoff: 1.6,
-  depthBeta: 1.2,
-  rotationMinCutoff: 1.8,
-  rotationBeta: 1.6,
+  // 静止时截止频率低（约 66ms 时间常数）压住关键点抖动；出拳时截止频率随导数快速抬高，跟手不拖尾
+  filterMinCutoff: 2.4,
+  filterBeta: 6.5,
+  filterDerivativeCutoff: 3.0,
+  // 深度与旋转是直拳前伸 / 勾拳横摆的主要通道，导数系数给足，避免出拳瞬间被平滑拖慢
+  depthMinCutoff: 2.2,
+  depthBeta: 6.0,
+  rotationMinCutoff: 2.4,
+  rotationBeta: 5.0,
   xGain: 0.62,
   yGain: 0.55,
   yBase: 0.5,
@@ -123,7 +130,8 @@ export const GLOVE_TRACKER_DEFAULTS: GloveTrackerConfig = {
   yMax: 0.94,
   minVisibility: 0.35,
   minShoulderWidth: 0.06,
-  anchorTauMs: 140,
+  anchorTauMs: 110,
+  velocityTauMs: 28,
   onsetSpeedMin: 0.55,
   onsetReleaseSpeed: 0.15,
   onsetQuietMs: 100,
@@ -466,7 +474,7 @@ export class GloveTracker {
       Number.isFinite(shoulder.y);
 
     if (!visible) {
-      this.markSideLost(s);
+      this.holdOrLoseSide(s, timestampMs);
       return;
     }
 
@@ -524,7 +532,7 @@ export class GloveTracker {
     const dtMs = s.primed ? clamp(timestampMs - s.prevAt, 1, 200) : 0;
     if (dtMs > 0) {
       const dtSec = dtMs / 1000;
-      const kVel = 1 - Math.exp(-dtMs / 45);
+      const kVel = 1 - Math.exp(-dtMs / Math.max(1, cfg.velocityTauMs));
       const vx = ((x - s.prevFx) / dtSec) * kVel + s.vx * (1 - kVel);
       const vy = ((y - s.prevFy) / dtSec) * kVel + s.vy * (1 - kVel);
       const vDepth = ((depth - s.prevFd) / dtSec) * kVel + s.vDepth * (1 - kVel);
@@ -604,7 +612,36 @@ export class GloveTracker {
     r.updatedAt = timestampMs;
   }
 
-  private markSideLost(s: SideState): void {
+  /** 单帧掉点（可见度不足等）：lostAfterMs 宽限期内保留最后有效位姿并停止外推，超过才判定丢失 */
+  private holdOrLoseSide(s: SideState, timestampMs: number): void {
+    const r = s.reading;
+    r.visible = false;
+    if (r.tracking && r.updatedAt > 0 && timestampMs - r.updatedAt <= this.cfg.lostAfterMs) {
+      // 宽限期内：位置/深度/旋转保持最后有效值，速度清零（运行时不再外推），updatedAt 不前移
+      r.vx = 0;
+      r.vy = 0;
+      r.vDepth = 0;
+      r.vRot = 0;
+      r.speed = 0;
+      r.accel = 0;
+      r.direction = 0;
+      r.onsetAt = null;
+      s.vx = 0;
+      s.vy = 0;
+      s.vDepth = 0;
+      s.vRot = 0;
+      s.speed = 0;
+      s.accel = 0;
+      s.rawSpeedEma = 0;
+      s.onsetActive = false;
+      s.onsetAt = null;
+      s.quietSince = 0;
+      return;
+    }
+    this.loseSide(s);
+  }
+
+  private loseSide(s: SideState): void {
     const r = s.reading;
     r.visible = false;
     r.tracking = false;
@@ -633,9 +670,8 @@ export class GloveTracker {
   }
 
   private markLost(timestampMs: number): void {
-    void timestampMs;
-    this.markSideLost(this.sides.left);
-    this.markSideLost(this.sides.right);
+    this.holdOrLoseSide(this.sides.left, timestampMs);
+    this.holdOrLoseSide(this.sides.right, timestampMs);
   }
 
   /** 生成两份读数的独立拷贝（供 GloveRuntime 发布） */
